@@ -47,7 +47,7 @@ sửa code.
 - [x] **M1**: đăng nhập Google và email/mật khẩu, chờ duyệt, quản lý thành viên và danh sách email
 - [x] **M2**: script import dữ liệu từ tool OCR, trang admin quản lý môn
 - [x] **M3**: trang chủ, trang môn, luyện tập
-- [ ] **M4**: thi thử 50 câu / 60 phút, kết quả, lịch sử, thời gian ôn
+- [x] **M4**: thi thử 50 câu / 60 phút, kết quả, lịch sử, thời gian ôn
 - [ ] **M5**: admin duyệt câu, nhập đáp án thiếu, báo lỗi
 - [ ] **M6**: deploy lên Cloudflare Pages, gửi email qua Brevo, mời bạn bè
 

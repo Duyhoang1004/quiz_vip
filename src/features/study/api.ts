@@ -141,20 +141,22 @@ function toQuiz(q: QuestionWithOptions): QuizQuestion {
 
 export async function startSession(p: {
   subject: string
-  source: Source
+  source: Source | 'mock'
   examId?: string
   questionIds: string[]
+  timeLimitSeconds?: number
 }): Promise<string> {
   const data = await rows(
     supabase
       .from('sessions')
       .insert({
         subject_code: p.subject,
-        mode: 'practice',
+        mode: p.source === 'mock' ? 'mock' : 'practice',
         source: p.source,
         exam_id: p.examId ?? null,
         question_ids: p.questionIds,
         total: p.questionIds.length,
+        time_limit_seconds: p.timeLimitSeconds ?? null,
       })
       .select('id')
       .single(),
@@ -165,6 +167,25 @@ export async function startSession(p: {
 export async function recordAnswer(sessionId: string, questionId: string, chosen: string[], correct: boolean) {
   await rows(
     supabase.from('answers').insert({ session_id: sessionId, question_id: questionId, chosen, is_correct: correct }),
+  )
+}
+
+/** Mock exam submit: every answered question at once (unanswered ones are not stored). */
+export async function recordAnswers(
+  sessionId: string,
+  answers: { questionId: string; chosen: string[]; correct: boolean; flagged: boolean }[],
+) {
+  if (answers.length === 0) return
+  await rows(
+    supabase.from('answers').insert(
+      answers.map((a) => ({
+        session_id: sessionId,
+        question_id: a.questionId,
+        chosen: a.chosen,
+        is_correct: a.correct,
+        flagged: a.flagged,
+      })),
+    ),
   )
 }
 
@@ -192,6 +213,71 @@ export async function setPinned(subject: string, pinned: boolean) {
 
 const QUESTION_COLUMNS =
   'id, qhash, number, exam_id, choose, text, figure_path, source_image_path, options(key, text, is_correct, position)'
+
+// ------------------------------------------------------------------ results and history
+
+export type Session = Tables<'sessions'>
+
+export type ReviewItem = {
+  question: QuizQuestion
+  chosen: string[]
+  answered: boolean
+  correct: boolean
+  flagged: boolean
+}
+
+/** One finished (or abandoned) session with every question and what I answered. */
+export function useSessionResult(sessionId: string) {
+  return useQuery({
+    queryKey: ['study', 'result', sessionId],
+    queryFn: async () => {
+      const session = await maybeRow(supabase.from('sessions').select('*').eq('id', sessionId).maybeSingle())
+      if (!session) return null
+      const [answers, questions, subject] = await Promise.all([
+        rows(supabase.from('answers').select('question_id, chosen, is_correct, flagged, answered_at').eq('session_id', sessionId).order('answered_at')),
+        rows(
+          supabase.from('questions').select(QUESTION_COLUMNS).in('id', session.question_ids) as unknown as PromiseLike<{
+            data: QuestionWithOptions[] | null
+            error: { message: string } | null
+          }>,
+        ),
+        maybeRow(supabase.from('subjects').select('code, name').eq('code', session.subject_code).maybeSingle()),
+      ])
+      const byId = new Map(questions.map((q) => [q.id!, toQuiz(q)]))
+      // Last answer per question wins (practice allows only one, mock stores one)
+      const answerOf = new Map(answers.map((a) => [a.question_id, a]))
+      const items: ReviewItem[] = session.question_ids
+        .filter((id) => byId.has(id))
+        .map((id) => {
+          const a = answerOf.get(id)
+          return {
+            question: byId.get(id)!,
+            chosen: a?.chosen ?? [],
+            answered: !!a,
+            correct: a?.is_correct ?? false,
+            flagged: a?.flagged ?? false,
+          }
+        })
+      return { session, subject, items }
+    },
+  })
+}
+
+/** History: my latest sessions and study time per day. */
+export function useHistory() {
+  return useQuery({
+    queryKey: ['study', 'history'],
+    queryFn: async () => {
+      const [sessions, time] = await Promise.all([
+        rows(supabase.from('sessions').select('*').order('started_at', { ascending: false }).limit(100)),
+        rows(supabase.from('my_study_time').select('day, subject_code, seconds, sessions')),
+      ])
+      const perDay = new Map<string, number>()
+      for (const t of time) perDay.set(t.day!, (perDay.get(t.day!) ?? 0) + (t.seconds ?? 0))
+      return { sessions, perDay }
+    },
+  })
+}
 
 /** Questions a practice session can use (only ones with a known answer), plus my stats. */
 export async function loadPracticePool(subject: string, source: Source, examId?: string) {

@@ -276,7 +276,7 @@ chờ đáp án.
 ```
 
 - Lấy **50 câu ngẫu nhiên** từ ngân hàng câu của môn, chỉ những câu đã có đáp án và mỗi câu trùng
-  chỉ lấy một lần. Môn có ít hơn 50 câu thì lấy hết. Đáp án luôn được xáo.
+  chỉ lấy một lần. Môn có ít hơn 50 câu thì lấy hết. Thứ tự câu được xáo; thứ tự đáp án giữ nguyên, vì có đáp án dạng "Cả A và B".
 - **Đếm ngược 60 phút**, còn 5 phút thì đồng hồ chuyển màu cảnh báo, hết giờ tự nộp.
 - Danh sách câu được lưu ngay khi bắt đầu. Bài đang làm lưu cả vào `localStorage`, nên lỡ tải lại
   trang vẫn làm tiếp được.
