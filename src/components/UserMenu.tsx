@@ -77,17 +77,12 @@ export function UserMenu() {
             Hồ sơ
           </Link>
           {isAdmin && (
-            <>
-              <Link role="menuitem" to="/admin/members" className={item} onClick={() => setOpen(false)}>
-                Thành viên
-                {waiting > 0 && (
-                  <span className="rounded-full bg-bad px-2 py-0.5 text-xs font-semibold text-white">{waiting} chờ duyệt</span>
-                )}
-              </Link>
-              <Link role="menuitem" to="/admin/subjects" className={item} onClick={() => setOpen(false)}>
-                Quản lý môn
-              </Link>
-            </>
+            <Link role="menuitem" to="/admin" className={item} onClick={() => setOpen(false)}>
+              Trang quản trị
+              {waiting > 0 && (
+                <span className="rounded-full bg-bad px-2 py-0.5 text-xs font-semibold text-white">{waiting} chờ duyệt</span>
+              )}
+            </Link>
           )}
           <hr className="my-1 border-banana-100 dark:border-night-line" />
           <button role="menuitem" type="button" onClick={() => void signOut()} className={`${item} w-full text-left text-bad dark:text-red-300`}>

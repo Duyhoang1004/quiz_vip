@@ -2,6 +2,7 @@ import { Link, NavLink, Outlet } from 'react-router'
 import { Logo } from '../components/Logo'
 import { ThemeToggle } from '../components/ThemeToggle'
 import { UserMenu } from '../components/UserMenu'
+import { useAuth } from '../features/auth/useAuth'
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
   `whitespace-nowrap rounded-lg px-2 py-1.5 text-sm font-semibold transition-colors sm:px-3 ${
@@ -11,6 +12,7 @@ const navClass = ({ isActive }: { isActive: boolean }) =>
   }`
 
 export function AppShell() {
+  const { isAdmin } = useAuth()
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-10 border-b border-banana-500/40 bg-banana-400 dark:border-night-line dark:bg-night-card">
@@ -26,6 +28,12 @@ export function AppShell() {
             <NavLink to="/history" className={navClass}>
               Lịch sử
             </NavLink>
+            {/* Phones reach /admin through the avatar menu */}
+            {isAdmin && (
+              <NavLink to="/admin" className={(s) => `hidden sm:inline-block ${navClass(s)}`}>
+                Admin
+              </NavLink>
+            )}
             <ThemeToggle />
             <UserMenu />
           </nav>

@@ -62,11 +62,17 @@ export const router = createBrowserRouter([
             path: '/admin',
             element: <RequireAdmin />,
             children: [
-              { path: 'members', lazy: page(() => import('../features/admin/MembersPage'), (m) => m.MembersPage) },
-              { path: 'subjects', element: <Placeholder title="Quản lý môn" milestone="M2" /> },
-              { path: 'review', element: <Placeholder title="Duyệt câu" milestone="M5" /> },
-              { path: 'questions/:id', element: <Placeholder title="Sửa câu" milestone="M5" /> },
-              { path: 'reports', element: <Placeholder title="Báo lỗi" milestone="M5" /> },
+              {
+                lazy: page(() => import('../features/admin/AdminLayout'), (m) => m.AdminLayout),
+                children: [
+                  { index: true, lazy: page(() => import('../features/admin/AdminHomePage'), (m) => m.AdminHomePage) },
+                  { path: 'members', lazy: page(() => import('../features/admin/MembersPage'), (m) => m.MembersPage) },
+                  { path: 'subjects', element: <Placeholder title="Quản lý môn" milestone="M2" /> },
+                  { path: 'review', element: <Placeholder title="Duyệt câu" milestone="M5" /> },
+                  { path: 'questions/:id', element: <Placeholder title="Sửa câu" milestone="M5" /> },
+                  { path: 'reports', element: <Placeholder title="Báo lỗi" milestone="M5" /> },
+                ],
+              },
             ],
           },
           { path: '*', element: <NotFoundPage /> },
