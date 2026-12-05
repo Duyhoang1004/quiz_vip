@@ -1,33 +1,77 @@
-import { createBrowserRouter } from 'react-router'
-import { HomePage } from '../pages/HomePage'
+import { createBrowserRouter, Outlet } from 'react-router'
+import { FullPageSpinner, GuestOnly, RequireAdmin, RequireMember } from '../features/auth/guards'
 import { NotFoundPage, Placeholder } from '../pages/Placeholder'
-import { SetupPage } from '../pages/SetupPage'
 import { AppShell } from './AppShell'
+
+// Pages load on demand (each route is its own chunk), so the first visit stays small.
+const page = <M,>(load: () => Promise<M>, pick: (m: M) => React.ComponentType) => async () => ({
+  Component: pick(await load()),
+})
 
 // Routes follow docs/DESIGN.md §5. Placeholders are replaced milestone by milestone.
 export const router = createBrowserRouter([
-  { path: '/login', element: <Placeholder title="Đăng nhập" milestone="M1" /> },
-  { path: '/signup', element: <Placeholder title="Đăng ký" milestone="M1" /> },
-  { path: '/forgot-password', element: <Placeholder title="Quên mật khẩu" milestone="M1" /> },
-  { path: '/reset-password', element: <Placeholder title="Đặt lại mật khẩu" milestone="M1" /> },
-  { path: '/pending', element: <Placeholder title="Chờ duyệt" milestone="M1" /> },
   {
-    element: <AppShell />,
+    // Shown while a lazy page loads
+    HydrateFallback: FullPageSpinner,
     children: [
-      { path: '/', element: <HomePage /> },
-      { path: '/setup', element: <SetupPage /> },
-      { path: '/s/:subject', element: <Placeholder title="Trang môn" milestone="M3" /> },
-      { path: '/s/:subject/practice', element: <Placeholder title="Luyện tập" milestone="M3" /> },
-      { path: '/s/:subject/mock', element: <Placeholder title="Thi thử" milestone="M4" /> },
-      { path: '/result/:sessionId', element: <Placeholder title="Kết quả" milestone="M4" /> },
-      { path: '/history', element: <Placeholder title="Lịch sử" milestone="M4" /> },
-      { path: '/profile', element: <Placeholder title="Hồ sơ" milestone="M1" /> },
-      { path: '/admin/subjects', element: <Placeholder title="Quản lý môn" milestone="M2" /> },
-      { path: '/admin/review', element: <Placeholder title="Duyệt câu" milestone="M5" /> },
-      { path: '/admin/questions/:id', element: <Placeholder title="Sửa câu" milestone="M5" /> },
-      { path: '/admin/reports', element: <Placeholder title="Báo lỗi" milestone="M5" /> },
-      { path: '/admin/members', element: <Placeholder title="Thành viên" milestone="M1" /> },
-      { path: '*', element: <NotFoundPage /> },
+      {
+        element: (
+          <GuestOnly>
+            <Outlet />
+          </GuestOnly>
+        ),
+        children: [
+          { path: '/login', lazy: page(() => import('../features/auth/LoginPage'), (m) => m.LoginPage) },
+          { path: '/signup', lazy: page(() => import('../features/auth/SignupPage'), (m) => m.SignupPage) },
+          {
+            path: '/forgot-password',
+            lazy: page(() => import('../features/auth/ForgotPasswordPage'), (m) => m.ForgotPasswordPage),
+          },
+        ],
+      },
+      {
+        path: '/reset-password',
+        lazy: page(() => import('../features/auth/ResetPasswordPage'), (m) => m.ResetPasswordPage),
+      },
+      { path: '/pending', lazy: page(() => import('../features/auth/PendingPage'), (m) => m.PendingPage) },
+      {
+        // Developer check, reachable without signing in
+        path: '/setup',
+        element: (
+          <main className="mx-auto max-w-5xl px-4 py-10">
+            <Outlet />
+          </main>
+        ),
+        children: [{ index: true, lazy: page(() => import('../pages/SetupPage'), (m) => m.SetupPage) }],
+      },
+      {
+        element: (
+          <RequireMember>
+            <AppShell />
+          </RequireMember>
+        ),
+        children: [
+          { path: '/', lazy: page(() => import('../pages/HomePage'), (m) => m.HomePage) },
+          { path: '/profile', lazy: page(() => import('../features/profile/ProfilePage'), (m) => m.ProfilePage) },
+          { path: '/s/:subject', element: <Placeholder title="Trang môn" milestone="M3" /> },
+          { path: '/s/:subject/practice', element: <Placeholder title="Luyện tập" milestone="M3" /> },
+          { path: '/s/:subject/mock', element: <Placeholder title="Thi thử" milestone="M4" /> },
+          { path: '/result/:sessionId', element: <Placeholder title="Kết quả" milestone="M4" /> },
+          { path: '/history', element: <Placeholder title="Lịch sử" milestone="M4" /> },
+          {
+            path: '/admin',
+            element: <RequireAdmin />,
+            children: [
+              { path: 'members', lazy: page(() => import('../features/admin/MembersPage'), (m) => m.MembersPage) },
+              { path: 'subjects', element: <Placeholder title="Quản lý môn" milestone="M2" /> },
+              { path: 'review', element: <Placeholder title="Duyệt câu" milestone="M5" /> },
+              { path: 'questions/:id', element: <Placeholder title="Sửa câu" milestone="M5" /> },
+              { path: 'reports', element: <Placeholder title="Báo lỗi" milestone="M5" /> },
+            ],
+          },
+          { path: '*', element: <NotFoundPage /> },
+        ],
+      },
     ],
   },
 ])

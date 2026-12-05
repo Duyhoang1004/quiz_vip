@@ -446,7 +446,7 @@ npm run import -- ..\Auto_dowload_images_from_fu\output          # tất cả c�
 | Dữ liệu từ server | TanStack Query + `supabase-js` | Cache, tự tải lại, trạng thái loading và lỗi |
 | Trạng thái phiên học | `useReducer` và lưu `localStorage` | Phiên học là một state machine rõ ràng, không cần thư viện store |
 | Giao diện | Tailwind CSS + vài component tự viết | Nhẹ, dễ làm giao diện điện thoại, có sẵn chế độ tối, màu thương hiệu khai báo một chỗ |
-| Form | React Hook Form + Zod | Kiểm tra form đăng ký và form sửa câu |
+| Form | State React + kiểm tra HTML có sẵn | Form còn nhỏ; thêm React Hook Form + Zod khi form sửa câu (M5) cần đến |
 | CSDL | Supabase CLI: `supabase/migrations/*.sql` lưu trong git, sinh kiểu TS từ DB | Schema có lịch sử, tái tạo được |
 | Kiểm thử | Vitest (chấm điểm, chọn câu ngẫu nhiên, đồng hồ), Playwright cho vài luồng chính | Phần chấm điểm phải đúng |
 | Hosting | Cloudflare Pages, nối với repo GitHub | Miễn phí, nhanh ở VN, push là deploy |

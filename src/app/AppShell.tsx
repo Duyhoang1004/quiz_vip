@@ -1,6 +1,7 @@
 import { Link, NavLink, Outlet } from 'react-router'
 import { Logo } from '../components/Logo'
 import { ThemeToggle } from '../components/ThemeToggle'
+import { UserMenu } from '../components/UserMenu'
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
   `whitespace-nowrap rounded-lg px-2 py-1.5 text-sm font-semibold transition-colors sm:px-3 ${
@@ -18,13 +19,15 @@ export function AppShell() {
             <Logo />
           </Link>
           <nav className="ml-auto flex items-center gap-1">
-            <NavLink to="/" end className={navClass}>
+            {/* On phones the logo is the way home, to leave room for the avatar */}
+            <NavLink to="/" end className={(s) => `hidden sm:inline-block ${navClass(s)}`}>
               Trang chủ
             </NavLink>
             <NavLink to="/history" className={navClass}>
               Lịch sử
             </NavLink>
             <ThemeToggle />
+            <UserMenu />
           </nav>
         </div>
       </header>

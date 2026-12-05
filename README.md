@@ -44,7 +44,7 @@ sửa code.
 ## Lộ trình
 
 - [x] **M0**: khung web, theme QuizBanana, database (schema, RLS, triggers, views) trên Supabase
-- [ ] **M1**: đăng nhập Google và email/mật khẩu, chờ duyệt, quản lý thành viên và danh sách email
+- [x] **M1**: đăng nhập Google và email/mật khẩu, chờ duyệt, quản lý thành viên và danh sách email
 - [ ] **M2**: script import dữ liệu từ tool OCR, trang admin quản lý môn
 - [ ] **M3**: trang chủ, trang môn, luyện tập
 - [ ] **M4**: thi thử 50 câu / 60 phút, kết quả, lịch sử, thời gian ôn
