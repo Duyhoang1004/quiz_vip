@@ -67,7 +67,7 @@ export const router = createBrowserRouter([
                 children: [
                   { index: true, lazy: page(() => import('../features/admin/AdminHomePage'), (m) => m.AdminHomePage) },
                   { path: 'members', lazy: page(() => import('../features/admin/MembersPage'), (m) => m.MembersPage) },
-                  { path: 'subjects', element: <Placeholder title="Quản lý môn" milestone="M2" /> },
+                  { path: 'subjects', lazy: page(() => import('../features/admin/SubjectsPage'), (m) => m.SubjectsPage) },
                   { path: 'review', element: <Placeholder title="Duyệt câu" milestone="M5" /> },
                   { path: 'questions/:id', element: <Placeholder title="Sửa câu" milestone="M5" /> },
                   { path: 'reports', element: <Placeholder title="Báo lỗi" milestone="M5" /> },

@@ -45,7 +45,7 @@ sửa code.
 
 - [x] **M0**: khung web, theme QuizBanana, database (schema, RLS, triggers, views) trên Supabase
 - [x] **M1**: đăng nhập Google và email/mật khẩu, chờ duyệt, quản lý thành viên và danh sách email
-- [ ] **M2**: script import dữ liệu từ tool OCR, trang admin quản lý môn
+- [x] **M2**: script import dữ liệu từ tool OCR, trang admin quản lý môn
 - [ ] **M3**: trang chủ, trang môn, luyện tập
 - [ ] **M4**: thi thử 50 câu / 60 phút, kết quả, lịch sử, thời gian ôn
 - [ ] **M5**: admin duyệt câu, nhập đáp án thiếu, báo lỗi
@@ -102,6 +102,23 @@ insert into public.allowed_emails (email, note) values ('email-cua-ban@gmail.com
 update public.profiles set role = 'admin' where email = 'email-cua-ban@gmail.com';
 ```
 
+### Đưa câu hỏi lên (import)
+
+Dữ liệu lấy từ thư mục `output/` của tool OCR. Script chạy trên máy admin bằng **secret key**:
+thêm `SUPABASE_SERVICE_ROLE_KEY=sb_secret_...` vào `.env.local` (Supabase → Project Settings →
+API Keys → Secret keys).
+
+```powershell
+npm run import -- ..\Auto_dowload_images_from_fu\output\WDU203c --dry-run   # xem trước, không ghi gì
+npm run import -- ..\Auto_dowload_images_from_fu\output\WDU203c             # import thật
+```
+
+- Môn mới được tạo ở trạng thái **ẩn**. Vào Admin → Môn học để đặt tên, chọn nhóm, rồi bấm Công khai.
+- Câu mới vào ở trạng thái nháp. Câu nháp được cập nhật theo kết quả OCR mới. Câu admin đã duyệt
+  **không bao giờ bị ghi đè**.
+- Ảnh đã có trên Storage với cùng kích thước thì không tải lên lại, nên chạy lại script nhiều lần
+  vẫn an toàn.
+
 ### Lệnh
 
 | Lệnh | Việc |
@@ -109,7 +126,9 @@ update public.profiles set role = 'admin' where email = 'email-cua-ban@gmail.com
 | `npm run dev` | Chạy web ở http://localhost:5173 |
 | `npm run build` | Kiểm tra kiểu và build ra `dist/` |
 | `npm run lint` | Kiểm tra code (oxlint) |
-| `npx vitest run` | Chạy test (chấm điểm, xáo câu, đồng hồ) |
+| `npm test` | Chạy test (chấm điểm, xáo câu, đồng hồ, import) |
+| `npm run import -- <thư mục>` | Đưa output của tool OCR lên Supabase (`--dry-run` để xem trước) |
+| `npm run gen:types` | Sinh lại kiểu TypeScript từ database (cần `npx supabase login`) |
 
 ## Cấu trúc thư mục
 
