@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Placeholder logo: replace this file with the real QuizBanana logo -->
+  <rect width="64" height="64" rx="16" fill="#FFD43B"/>
+  <path d="M15 40c10 9 27 8 35-6 2-4 3-9 2-14l-4 1c0 4-1 8-3 11-6 10-18 12-27 6z" fill="#F5B700" stroke="#1F2937" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M49 21l2-6" stroke="#1F2937" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="30" cy="22" r="7" fill="#fff" stroke="#2563EB" stroke-width="3"/>
+  <circle cx="30" cy="22" r="2.5" fill="#1F2937"/>
+  <path d="M19 22h4M37 22h5" stroke="#2563EB" stroke-width="3" stroke-linecap="round"/>
+</svg>

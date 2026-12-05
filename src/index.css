@@ -1,0 +1,44 @@
+@import 'tailwindcss';
+
+/* Dark mode follows the `dark` class on <html> (set from the theme toggle / system setting) */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* QuizBanana palette - change the brand colours here only */
+@theme {
+  --font-sans: 'Be Vietnam Pro', ui-sans-serif, system-ui, sans-serif;
+
+  --color-banana-50: #fffbeb;
+  --color-banana-100: #fff3c4;
+  --color-banana-200: #ffe9a0;
+  --color-banana-300: #ffe27a;
+  --color-banana-400: #ffd43b;
+  --color-banana-500: #f5b700;
+  --color-banana-600: #d69e00;
+
+  --color-minion-50: #eff6ff;
+  --color-minion-100: #dbeafe;
+  --color-minion-500: #2563eb;
+  --color-minion-600: #1d4ed8;
+  --color-minion-700: #1e40af;
+
+  --color-ink: #1f2937;
+  --color-night: #0f172a;
+  --color-night-card: #1e293b;
+  --color-night-line: #334155;
+
+  /* Answer feedback only - always shown together with ✓ / ✗ */
+  --color-ok: #16a34a;
+  --color-bad: #dc2626;
+}
+
+@layer base {
+  html {
+    @apply bg-banana-50 text-ink antialiased dark:bg-night dark:text-slate-100;
+  }
+  body {
+    @apply min-h-dvh;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-minion-500;
+  }
+}
