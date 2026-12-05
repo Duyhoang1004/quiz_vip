@@ -53,8 +53,8 @@ export const router = createBrowserRouter([
         children: [
           { path: '/', lazy: page(() => import('../pages/HomePage'), (m) => m.HomePage) },
           { path: '/profile', lazy: page(() => import('../features/profile/ProfilePage'), (m) => m.ProfilePage) },
-          { path: '/s/:subject', element: <Placeholder title="Trang môn" milestone="M3" /> },
-          { path: '/s/:subject/practice', element: <Placeholder title="Luyện tập" milestone="M3" /> },
+          { path: '/s/:subject', lazy: page(() => import('../features/study/SubjectPage'), (m) => m.SubjectPage) },
+          { path: '/s/:subject/practice', lazy: page(() => import('../features/study/PracticePage'), (m) => m.PracticePage) },
           { path: '/s/:subject/mock', element: <Placeholder title="Thi thử" milestone="M4" /> },
           { path: '/result/:sessionId', element: <Placeholder title="Kết quả" milestone="M4" /> },
           { path: '/history', element: <Placeholder title="Lịch sử" milestone="M4" /> },
