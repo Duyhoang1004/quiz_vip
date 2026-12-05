@@ -1,6 +1,6 @@
 import { createBrowserRouter, Outlet } from 'react-router'
 import { FullPageSpinner, GuestOnly, RequireAdmin, RequireMember } from '../features/auth/guards'
-import { NotFoundPage, Placeholder } from '../pages/Placeholder'
+import { NotFoundPage } from '../pages/Placeholder'
 import { AppShell } from './AppShell'
 
 // Pages load on demand (each route is its own chunk), so the first visit stays small.
@@ -8,7 +8,7 @@ const page = <M,>(load: () => Promise<M>, pick: (m: M) => React.ComponentType) =
   Component: pick(await load()),
 })
 
-// Routes follow docs/DESIGN.md §5. Placeholders are replaced milestone by milestone.
+// Routes follow docs/DESIGN.md §5.
 export const router = createBrowserRouter([
   {
     // Shown while a lazy page loads
@@ -68,9 +68,9 @@ export const router = createBrowserRouter([
                   { index: true, lazy: page(() => import('../features/admin/AdminHomePage'), (m) => m.AdminHomePage) },
                   { path: 'members', lazy: page(() => import('../features/admin/MembersPage'), (m) => m.MembersPage) },
                   { path: 'subjects', lazy: page(() => import('../features/admin/SubjectsPage'), (m) => m.SubjectsPage) },
-                  { path: 'review', element: <Placeholder title="Duyệt câu" milestone="M5" /> },
-                  { path: 'questions/:id', element: <Placeholder title="Sửa câu" milestone="M5" /> },
-                  { path: 'reports', element: <Placeholder title="Báo lỗi" milestone="M5" /> },
+                  { path: 'review', lazy: page(() => import('../features/admin/ReviewPage'), (m) => m.ReviewPage) },
+                  { path: 'questions/:id', lazy: page(() => import('../features/admin/QuestionEditorPage'), (m) => m.QuestionEditorPage) },
+                  { path: 'reports', lazy: page(() => import('../features/admin/ReportsPage'), (m) => m.ReportsPage) },
                 ],
               },
             ],

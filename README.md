@@ -48,7 +48,7 @@ sửa code.
 - [x] **M2**: script import dữ liệu từ tool OCR, trang admin quản lý môn
 - [x] **M3**: trang chủ, trang môn, luyện tập
 - [x] **M4**: thi thử 50 câu / 60 phút, kết quả, lịch sử, thời gian ôn
-- [ ] **M5**: admin duyệt câu, nhập đáp án thiếu, báo lỗi
+- [x] **M5**: admin duyệt câu, nhập đáp án thiếu, báo lỗi
 - [ ] **M6**: deploy lên Cloudflare Pages, gửi email qua Brevo, mời bạn bè
 
 Chi tiết thiết kế (wireframe, mô hình dữ liệu, phân quyền): [docs/DESIGN.md](docs/DESIGN.md).

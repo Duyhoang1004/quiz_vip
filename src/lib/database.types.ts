@@ -543,6 +543,18 @@ export type Database = {
       }
     }
     Functions: {
+      admin_save_question: {
+        Args: {
+          p_choose: number
+          p_explanation?: string
+          p_id: string
+          p_keep_figure?: boolean
+          p_options: Json
+          p_text: string
+          p_verify: boolean
+        }
+        Returns: undefined
+      }
       admin_set_member_role: {
         Args: {
           p_role: Database["public"]["Enums"]["member_role"]
@@ -558,6 +570,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      admin_verify_clean: { Args: { p_exam_id: string }; Returns: number }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_member: { Args: Record<PropertyKey, never>; Returns: boolean }
     }
