@@ -6,6 +6,9 @@ import { defineConfig } from 'vite'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // NEXT_PUBLIC_*: the names the Supabase <-> Vercel integration creates. Both prefixes
+  // are public by convention; secrets (SUPABASE_SERVICE_ROLE_KEY...) never match them.
+  envPrefix: ['VITE_', 'NEXT_PUBLIC_'],
   build: {
     rolldownOptions: {
       output: {

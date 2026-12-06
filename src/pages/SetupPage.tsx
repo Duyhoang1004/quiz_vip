@@ -8,10 +8,10 @@ async function runChecks(): Promise<Check[]> {
   const checks: Check[] = [
     {
       ok: isSupabaseConfigured,
-      label: 'Cấu hình .env.local',
+      label: 'Cấu hình Supabase URL + key',
       detail: isSupabaseConfigured
-        ? 'Có VITE_SUPABASE_URL và VITE_SUPABASE_PUBLISHABLE_KEY'
-        : 'Chép .env.example thành .env.local rồi điền key, sau đó chạy lại npm run dev',
+        ? 'Đã có URL và publishable key của Supabase'
+        : 'Trên máy: chép .env.example thành .env.local, điền key rồi chạy lại npm run dev. Trên Vercel: thêm VITE_SUPABASE_URL và VITE_SUPABASE_PUBLISHABLE_KEY (hoặc kết nối Supabase integration) rồi Redeploy',
     },
   ]
   if (!isSupabaseConfigured) return checks
