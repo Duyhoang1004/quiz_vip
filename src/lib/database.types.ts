@@ -222,6 +222,7 @@ export type Database = {
           answer_from: string | null
           choose: number
           exam_id: string
+          explain: Json | null
           explanation: string | null
           figure_path: string | null
           id: string
@@ -235,11 +236,13 @@ export type Database = {
           text: string
           updated_at: string
           updated_by: string | null
+          verification: Json | null
         }
         Insert: {
           answer_from?: string | null
           choose?: number
           exam_id: string
+          explain?: Json | null
           explanation?: string | null
           figure_path?: string | null
           id: string
@@ -253,11 +256,13 @@ export type Database = {
           text: string
           updated_at?: string
           updated_by?: string | null
+          verification?: Json | null
         }
         Update: {
           answer_from?: string | null
           choose?: number
           exam_id?: string
+          explain?: Json | null
           explanation?: string | null
           figure_path?: string | null
           id?: string
@@ -271,6 +276,7 @@ export type Database = {
           text?: string
           updated_at?: string
           updated_by?: string | null
+          verification?: Json | null
         }
         Relationships: [
           {
@@ -511,6 +517,7 @@ export type Database = {
           answer_from: string | null
           choose: number | null
           exam_id: string | null
+          explain: Json | null
           explanation: string | null
           figure_path: string | null
           id: string | null
@@ -524,6 +531,7 @@ export type Database = {
           text: string | null
           updated_at: string | null
           updated_by: string | null
+          verification: Json | null
         }
         Relationships: []
       }

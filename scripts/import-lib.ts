@@ -13,6 +13,9 @@ export type ExamFile = {
   source_url: string | null
 }
 
+/** Plain JSON, as stored in a jsonb column. */
+export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue }
+
 export type QuestionFile = {
   id: string
   number: number
@@ -26,6 +29,10 @@ export type QuestionFile = {
   qhash: string
   needs_review: boolean
   notes: string[]
+  /** verify_answers.py explain-merge: reason per option + course quote (optional) */
+  explain?: { [key: string]: JsonValue } | null
+  /** verify_answers.py merge: how the answer was checked (optional) */
+  verification?: { [key: string]: JsonValue } | null
 }
 
 export type QuestionRow = {
@@ -41,6 +48,8 @@ export type QuestionRow = {
   needs_review: boolean
   notes: string[]
   answer_from: string | null
+  explain: { [key: string]: JsonValue } | null
+  verification: { [key: string]: JsonValue } | null
 }
 
 export type OptionRow = { question_id: string; key: string; text: string; is_correct: boolean; position: number }
@@ -102,6 +111,8 @@ export function toRows(exam: ExamFile, q: QuestionFile): { question: QuestionRow
       needs_review: q.needs_review || q.answers.length === 0,
       notes: q.notes ?? [],
       answer_from: q.answer_from,
+      explain: q.explain ?? null,
+      verification: q.verification ?? null,
     },
     options: q.options.map((o, i) => ({
       question_id: q.id,
@@ -113,8 +124,17 @@ export function toRows(exam: ExamFile, q: QuestionFile): { question: QuestionRow
   }
 }
 
+/** JSON with object keys sorted: Postgres jsonb does not keep the key order of what was written. */
+export function canonical(value: unknown): string {
+  return JSON.stringify(value ?? null, (_k, v: unknown) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)))
+      : v,
+  )
+}
+
 /** Fields compared to decide whether a stored question differs from the new OCR output. */
-function signature(q: Omit<ExistingQuestion, 'status'>): string {
+function signature(q: Omit<ExistingQuestion, 'status'>, withNotes = true): string {
   return JSON.stringify([
     q.choose,
     q.text,
@@ -124,6 +144,8 @@ function signature(q: Omit<ExistingQuestion, 'status'>): string {
     q.needs_review,
     q.notes,
     q.answer_from,
+    withNotes ? canonical(q.explain) : null,
+    withNotes ? canonical(q.verification) : null,
     [...q.options]
       .sort((a, b) => a.position - b.position)
       .map((o) => [o.key, o.text, o.is_correct, o.position]),
@@ -136,8 +158,23 @@ function signature(q: Omit<ExistingQuestion, 'status'>): string {
  */
 export function decide(incoming: { question: QuestionRow; options: OptionRow[] }, existing?: ExistingQuestion): Action {
   if (!existing) return 'insert'
+  // explain/verification of a verified question are refreshed separately (annotationsChanged)
+  const notes = existing.status !== 'verified'
   const same =
-    signature({ ...incoming.question, options: incoming.options }) === signature(existing)
+    signature({ ...incoming.question, options: incoming.options }, notes) === signature(existing, notes)
   if (existing.status === 'verified') return same ? 'keep-verified' : 'keep-verified-changed'
   return same ? 'unchanged' : 'update'
+}
+
+/**
+ * A question an admin verified keeps its text and answers, but its explanation and answer check
+ * still follow the tool: true when those two differ from what is stored.
+ * (The web shows an explanation only if it agrees with the stored answers.)
+ */
+export function annotationsChanged(incoming: { question: QuestionRow }, existing?: ExistingQuestion): boolean {
+  if (!existing || existing.status !== 'verified') return false
+  return (
+    canonical(incoming.question.explain) !== canonical(existing.explain) ||
+    canonical(incoming.question.verification) !== canonical(existing.verification)
+  )
 }

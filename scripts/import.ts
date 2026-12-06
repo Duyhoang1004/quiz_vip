@@ -12,6 +12,7 @@ import { createClient } from '@supabase/supabase-js'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import {
+  annotationsChanged,
   BUCKET,
   decide,
   examId,
@@ -93,7 +94,7 @@ async function importExam(dir: string) {
 
   if (!db) {
     console.log(`   ✓ data valid · ${images.size} images · ${noAnswer} questions without an answer\n`)
-    return { inserted: questions.length, updated: 0, unchanged: 0, kept: 0, changedVerified: 0, uploaded: images.size }
+    return { inserted: questions.length, updated: 0, unchanged: 0, kept: 0, changedVerified: 0, annotated: 0, uploaded: images.size }
   }
 
   // ---- what is already there
@@ -102,17 +103,20 @@ async function importExam(dir: string) {
     'read questions',
     db
       .from('questions')
-      .select('id, status, choose, text, figure_path, source_image_path, qhash, needs_review, notes, answer_from, options(key, text, is_correct, position)')
+      .select('id, status, choose, text, figure_path, source_image_path, qhash, needs_review, notes, answer_from, explain, verification, options(key, text, is_correct, position)')
       .eq('exam_id', id),
   )
   const existing = new Map<string, ExistingQuestion>(stored.map((s) => [s.id, s as ExistingQuestion]))
 
   const plan = questions.map((q) => {
     const rows = toRows(exam, q)
-    return { rows, action: decide(rows, existing.get(q.id)) as Action }
+    const old = existing.get(q.id)
+    return { rows, action: decide(rows, old) as Action, notes: annotationsChanged(rows, old) }
   })
   const count = (a: Action) => plan.filter((p) => p.action === a).length
   const toWrite = plan.filter((p) => p.action === 'insert' || p.action === 'update')
+  // verified by an admin: only the explanation and answer check are refreshed
+  const toAnnotate = plan.filter((p) => p.notes)
 
   const listed = await check('list images', db.storage.from(BUCKET).list(`${exam.subject}/${exam.exam}`, { limit: 1000 }))
   const remoteSize = new Map(listed.map((f) => [`${exam.subject}/${exam.exam}/${f.name}`, Number(f.metadata?.size ?? -1)]))
@@ -121,7 +125,8 @@ async function importExam(dir: string) {
   console.log(
     `   ${subject ? 'subject exists' : 'NEW subject (hidden until published)'} · ` +
       `new ${count('insert')} · update ${count('update')} · unchanged ${count('unchanged')} · ` +
-      `verified kept ${count('keep-verified') + count('keep-verified-changed')} · images to upload ${uploads.length}/${images.size}`,
+      `verified kept ${count('keep-verified') + count('keep-verified-changed')} ` +
+      `(explanations refreshed ${toAnnotate.length}) · images to upload ${uploads.length}/${images.size}`,
   )
   for (const p of plan.filter((p) => p.action === 'keep-verified-changed'))
     console.log(`   ! ${p.rows.question.id}: verified by an admin, new OCR differs - kept the admin's version`)
@@ -132,6 +137,7 @@ async function importExam(dir: string) {
     unchanged: count('unchanged'),
     kept: count('keep-verified'),
     changedVerified: count('keep-verified-changed'),
+    annotated: toAnnotate.length,
     uploaded: uploads.length,
   }
   if (dryRun) {
@@ -173,6 +179,10 @@ async function importExam(dir: string) {
     await check('clear old options', db.from('options').delete().in('question_id', ids))
     await check('save options', db.from('options').insert(toWrite.flatMap((p) => p.rows.options)))
   }
+  for (const p of toAnnotate) {
+    const { id, explain, verification } = p.rows.question
+    await check(`save explanation ${id}`, db.from('questions').update({ explain, verification }).eq('id', id))
+  }
   console.log('   ✓ written\n')
   return summary
 }
@@ -184,7 +194,7 @@ if (dirs.length === 0) {
 }
 
 let failed = 0
-const total = { inserted: 0, updated: 0, unchanged: 0, kept: 0, changedVerified: 0, uploaded: 0 }
+const total = { inserted: 0, updated: 0, unchanged: 0, kept: 0, changedVerified: 0, annotated: 0, uploaded: 0 }
 for (const dir of dirs) {
   try {
     const s = await importExam(dir)
@@ -198,7 +208,8 @@ for (const dir of dirs) {
 console.log(
   `${dryRun ? 'Dry run' : 'Done'}: ${dirs.length - failed}/${dirs.length} exams · ` +
     `new ${total.inserted} · updated ${total.updated} · unchanged ${total.unchanged} · ` +
-    `verified kept ${total.kept + total.changedVerified} (${total.changedVerified} differ) · images ${total.uploaded}`,
+    `verified kept ${total.kept + total.changedVerified} (${total.changedVerified} differ, ` +
+    `${total.annotated} explanations refreshed) · images ${total.uploaded}`,
 )
 if (!dryRun && total.inserted > 0)
   console.log('Next: Admin -> Môn học to name the subject and publish it.')

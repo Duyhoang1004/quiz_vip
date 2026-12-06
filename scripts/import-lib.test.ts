@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { decide, storagePath, toRows, validateExam, type ExamFile, type ExistingQuestion, type QuestionFile } from './import-lib.ts'
+import {
+  annotationsChanged,
+  canonical,
+  decide,
+  storagePath,
+  toRows,
+  validateExam,
+  type ExamFile,
+  type ExistingQuestion,
+  type QuestionFile,
+} from './import-lib.ts'
 
 const exam: ExamFile = { schema_version: 1, subject: 'WDU203c', exam: 'SU26_FE', term: 'SU26', kind: 'FE', source_url: null }
 const q: QuestionFile = {
@@ -83,5 +93,35 @@ describe('decide', () => {
     const changed = stored('draft')
     changed.options = changed.options.map((o) => ({ ...o, is_correct: o.key === 'A' }))
     expect(decide(incoming, changed)).toBe('update')
+  })
+})
+
+describe('explanations', () => {
+  const explain = {
+    options: { A: { correct: false, text: 'Wireframe chỉ là khung bố cục' }, B: { correct: true, text: 'Màn hình đã hoàn chỉnh' } },
+    quote: { text: 'High-fidelity prototypes …', source: 'MOOC4 · M05', method: 'reviewed' },
+  }
+  const verification = { status: 'kept', confidence: 'TB' }
+  const withNotes = toRows(exam, { ...q, explain, verification })
+
+  it('carries explain and verification into the question row (null when absent)', () => {
+    expect(withNotes.question.explain).toEqual(explain)
+    expect(toRows(exam, q).question.explain).toBeNull()
+    expect(toRows(exam, q).question.verification).toBeNull()
+  })
+  it('compares JSON whatever the key order (jsonb sorts keys)', () => {
+    expect(canonical({ b: 1, a: { d: 2, c: [3, { f: 4, e: 5 }] } })).toBe(canonical({ a: { c: [3, { e: 5, f: 4 }], d: 2 }, b: 1 }))
+    expect(canonical({ a: 1 })).not.toBe(canonical({ a: 2 }))
+  })
+  it('updates a draft whose explanation changed', () => {
+    expect(decide(withNotes, stored('draft'))).toBe('update')
+    expect(decide(withNotes, stored('draft', { explain: { quote: explain.quote, options: explain.options }, verification }))).toBe('unchanged')
+  })
+  it('refreshes only the notes of a verified question', () => {
+    expect(decide(withNotes, stored('verified'))).toBe('keep-verified')
+    expect(annotationsChanged(withNotes, stored('verified'))).toBe(true)
+    expect(annotationsChanged(withNotes, stored('verified', { explain, verification }))).toBe(false)
+    expect(annotationsChanged(withNotes, stored('draft'))).toBe(false)
+    expect(annotationsChanged(withNotes)).toBe(false)
   })
 })

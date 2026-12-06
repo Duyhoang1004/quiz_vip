@@ -1,6 +1,7 @@
 // Data for the learning screens. RLS limits members to published subjects and their own stats.
 import { useQuery } from '@tanstack/react-query'
 import type { Tables } from '../../lib/database.types'
+import { readCheck, readExplanation } from '../../lib/quiz/explain'
 import type { QuestionStat, QuizQuestion, Source } from '../../lib/quiz/session'
 import { supabase } from '../../lib/supabase'
 
@@ -118,11 +119,17 @@ type QuestionWithOptions = {
   text: string | null
   figure_path: string | null
   source_image_path: string | null
+  explain?: unknown
+  verification?: unknown
+  explanation?: string | null
   options: { key: string; text: string; is_correct: boolean; position: number }[]
 }
 
 function toQuiz(q: QuestionWithOptions): QuizQuestion {
   const options = [...q.options].sort((a, b) => a.position - b.position)
+  const keys = options.map((o) => o.key)
+  const answers = options.filter((o) => o.is_correct).map((o) => o.key)
+  const explanation = readExplanation(q.explain, keys, answers)
   return {
     id: q.id!,
     qhash: q.qhash!,
@@ -133,7 +140,10 @@ function toQuiz(q: QuestionWithOptions): QuizQuestion {
     figureUrl: imageUrl(q.figure_path),
     sourceUrl: imageUrl(q.source_image_path),
     options: options.map((o) => ({ key: o.key, text: o.text })),
-    answers: options.filter((o) => o.is_correct).map((o) => o.key),
+    answers,
+    explanation,
+    check: readCheck(q.verification, keys, answers, explanation),
+    adminNote: q.explanation?.trim() || null,
   }
 }
 
@@ -212,7 +222,7 @@ export async function setPinned(subject: string, pinned: boolean) {
 }
 
 const QUESTION_COLUMNS =
-  'id, qhash, number, exam_id, choose, text, figure_path, source_image_path, options(key, text, is_correct, position)'
+  'id, qhash, number, exam_id, choose, text, figure_path, source_image_path, explain, verification, explanation, options(key, text, is_correct, position)'
 
 // ------------------------------------------------------------------ results and history
 

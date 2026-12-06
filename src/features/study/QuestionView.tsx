@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Lightbox } from '../../components/Lightbox'
+import { displayLetters, type AnswerCheck } from '../../lib/quiz/explain'
 import { label, type QuizQuestion, type Result } from '../../lib/quiz/session'
 
 type Props = {
@@ -39,6 +40,7 @@ export function QuestionView({ question: q, picks, result, hideResult, onPick }:
         {q.options.map((o, i) => {
           const isPicked = chosen.includes(o.key)
           const isAnswer = q.answers.includes(o.key)
+          const note = revealed ? q.explanation?.options[o.key] : undefined
           let tone =
             'border-banana-200 bg-white hover:border-minion-500 hover:bg-minion-50 dark:border-night-line dark:bg-night-card dark:hover:bg-night-line'
           let mark = ''
@@ -75,7 +77,12 @@ export function QuestionView({ question: q, picks, result, hideResult, onPick }:
                 >
                   {label(i)}
                 </span>
-                <span className="flex-1 pt-0.5">{o.text}</span>
+                <span className="flex-1 pt-0.5">
+                  {o.text}
+                  {note && (
+                    <span className="mt-1 block text-sm leading-snug text-slate-600 dark:text-slate-300">{note.text}</span>
+                  )}
+                </span>
                 {mark && (
                   <span className={`pt-0.5 text-lg font-bold ${mark === '✓' ? 'text-ok' : 'text-bad'}`} aria-label={mark === '✓' ? 'đáp án đúng' : 'bạn chọn sai'}>
                     {mark}
@@ -86,6 +93,8 @@ export function QuestionView({ question: q, picks, result, hideResult, onPick }:
           )
         })}
       </ul>
+
+      {revealed && <ExplanationBox question={q} />}
 
       {revealed && q.sourceUrl && (
         <div>
@@ -112,5 +121,55 @@ export function QuestionView({ question: q, picks, result, hideResult, onPick }:
         />
       )}
     </div>
+  )
+}
+
+function checkLine(check: AnswerCheck, q: QuizQuestion): { icon: string; text: string } {
+  switch (check.status) {
+    case 'confirmed':
+      return { icon: '✅', text: 'Đáp án đã được đối chiếu với tài liệu khóa học.' }
+    case 'added':
+      return { icon: '🆕', text: 'Ảnh đề gốc không có đáp án; đáp án này được bổ sung từ tài liệu khóa học (NotebookLM).' }
+    case 'corrected':
+      return {
+        icon: '✏️',
+        text: `Đáp án đã được sửa sau khi đối chiếu tài liệu (ảnh đề gốc ghi ${displayLetters(check.originalAnswers, q.options).join(', ')}).`,
+      }
+    case 'kept':
+      return { icon: '☑️', text: 'Đáp án theo ảnh đề gốc, đã đối chiếu lại với tài liệu.' }
+  }
+}
+
+/** After the answer is shown: how it was checked, a quote from the course, the admin's note. */
+function ExplanationBox({ question: q }: { question: QuizQuestion }) {
+  const quote = q.explanation?.quote
+  const line = q.check ? checkLine(q.check, q) : null
+  if (!quote && !line && !q.adminNote) return null
+  return (
+    <section
+      aria-label="Giải thích"
+      className="space-y-3 rounded-2xl border border-banana-200 bg-banana-50/60 px-4 py-3 text-sm dark:border-night-line dark:bg-night-card"
+    >
+      {line && (
+        <p className="flex gap-2 font-medium">
+          <span aria-hidden="true">{line.icon}</span>
+          <span>{line.text}</span>
+        </p>
+      )}
+      {quote && (
+        <figure className="space-y-1">
+          <blockquote lang="en" className="border-l-4 border-minion-500 pl-3 italic leading-relaxed text-slate-700 dark:text-slate-200">
+            “{quote.text}”
+          </blockquote>
+          {quote.source && <figcaption className="pl-4 text-xs text-slate-500 dark:text-slate-400">— {quote.source}</figcaption>}
+        </figure>
+      )}
+      {q.adminNote && (
+        <p className="whitespace-pre-line">
+          <span className="font-semibold">Ghi chú: </span>
+          {q.adminNote}
+        </p>
+      )}
+    </section>
   )
 }

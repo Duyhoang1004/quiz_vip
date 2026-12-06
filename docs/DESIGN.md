@@ -31,7 +31,7 @@ sửa code**.
 | Học | Luyện tập theo đề, ngân hàng câu, ôn câu sai, câu chưa làm. Thi thử 50 câu / 60 phút. Đồng hồ thời gian ôn | Lặp lại ngắt quãng, câu yêu thích |
 | Môn học | Nhiều môn, tìm kiếm, nhóm theo ngành/kỳ, ghim "Môn của tôi" | Theo dõi môn tự động theo học kỳ |
 | Tài khoản | Google, email + mật khẩu, quên mật khẩu, danh sách email được phép, duyệt thành viên | |
-| Dữ liệu | Script import, trang admin quản lý môn, duyệt/sửa câu, nhập đáp án còn thiếu | Lời giải thích bằng AI |
+| Dữ liệu | Script import, trang admin quản lý môn, duyệt/sửa câu, nhập đáp án còn thiếu, giải thích đáp án (sinh sẵn bằng NotebookLM, M6) | |
 | Khác | Báo lỗi câu hỏi, lịch sử, thống kê cá nhân (thời gian ôn, tỉ lệ đúng), giao diện điện thoại, sáng/tối | PWA cài lên điện thoại |
 
 ## 2. Kiến trúc tổng thể
@@ -353,6 +353,7 @@ exams           id PK ('WDU203c-SU26_FE_RE'), subject_code FK, name ('SU26_FE_RE
 questions       id PK ('WDU203c-SU26_FE_RE-025'), exam_id FK, subject_code FK, number, choose,
                 text, figure_path, source_image_path, qhash, status ('draft'|'verified'),
                 needs_review, notes text[], answer_from, explanation,
+                explain jsonb, verification jsonb,
                 updated_at, updated_by FK profiles
                 UNIQUE (exam_id, number)
 options         question_id FK, key ('A'..'F'), text, is_correct, position
@@ -423,8 +424,19 @@ npm run import -- ..\Auto_dowload_images_from_fu\output          # tất cả c�
 4. Với từng câu:
    - **chưa có** trong DB → thêm, `status = draft`;
    - **có rồi, còn draft** → cập nhật theo OCR mới;
-   - **có rồi, đã verified** → **giữ nguyên**, chỉ in cảnh báo nếu OCR mới khác.
-5. In tóm tắt theo môn: thêm X, cập nhật Y, giữ nguyên Z, ảnh tải lên W.
+   - **có rồi, đã verified** → **giữ nguyên**, chỉ in cảnh báo nếu OCR mới khác. Riêng hai cột
+     `explain` và `verification` (giải thích, cách kiểm chứng đáp án) vẫn được cập nhật.
+5. In tóm tắt theo môn: thêm X, cập nhật Y, giữ nguyên Z, giải thích cập nhật V, ảnh tải lên W.
+
+**Giải thích đáp án** (từ `verify_answers.py` của tool OCR, kiểm chứng bằng NotebookLM với slide và
+transcript của khóa học):
+
+- `explain` = lý do đúng/sai của từng phương án (theo chữ cái gốc) + một đoạn trích nguyên văn
+  từ bài giảng kèm nguồn. `verification` = trạng thái kiểm chứng (`confirmed`, `added`,
+  `corrected`, `kept`) và đáp án trong ảnh gốc nếu đã sửa.
+- Hiện **sau khi** người học xem đáp án (luyện tập, trang kết quả); thi thử thì chỉ hiện ở trang
+  kết quả. Lời giải thích chỉ hiện khi các phương án nó đánh dấu đúng **khớp với đáp án đang lưu**
+  (`src/lib/quiz/explain.ts`): admin sửa đáp án thì lời giải thích cũ tự ẩn, không mâu thuẫn.
 
 - `--dry-run` chỉ in ra kế hoạch, không ghi gì.
 - Dùng **service_role key** đặt trong `.env.local` trên máy admin. **Không bao giờ** commit file
@@ -507,4 +519,5 @@ Những bước này cần bạn tự đăng nhập các dịch vụ để làm.
 | M4 | Thi thử 50 câu / 60 phút, kết quả, lịch sử, thời gian ôn | Thi xong có điểm và xem lại được |
 | M5 | Admin duyệt câu, nhập 40 đáp án còn thiếu, báo lỗi | Hàng đợi duyệt về 0 |
 | M6 | Deploy Cloudflare Pages, SMTP Brevo, mời bạn bè | Bạn bè đăng ký, được duyệt và học được |
-| Sau | Spaced repetition, câu yêu thích, lời giải thích AI, PWA | |
+| M6 | Giải thích đáp án: lý do từng phương án, trích dẫn bài giảng, trạng thái kiểm chứng | WDU203c: 200/200 câu có đáp án, 172 câu có giải thích |
+| Sau | Spaced repetition, câu yêu thích, PWA | |

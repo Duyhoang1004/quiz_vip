@@ -1,4 +1,5 @@
 // Practice session as pure data: which questions, what the learner picked, what was checked.
+import type { AnswerCheck, Explanation } from './explain'
 import { isCorrect } from './grading'
 import { sample, shuffle } from './random'
 
@@ -16,6 +17,12 @@ export type QuizQuestion = {
   /** In display order. `key` is the original letter, used for grading. */
   options: QuizOption[]
   answers: string[]
+  /** Why each option is right or wrong + a course quote; only when it agrees with `answers` */
+  explanation?: Explanation | null
+  /** How the answer was checked against the course material */
+  check?: AnswerCheck | null
+  /** Note an admin wrote for the question */
+  adminNote?: string | null
 }
 
 export type Source = 'bank' | 'wrong' | 'new' | 'exam'
