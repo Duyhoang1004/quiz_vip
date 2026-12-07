@@ -93,7 +93,7 @@ export function HomePage() {
               onChange={(e) => setSearch(e.target.value)}
               placeholder="🔍 Tìm mã hoặc tên môn"
               aria-label="Tìm môn"
-              className="w-full rounded-xl border border-banana-200 bg-white px-3.5 py-2 text-sm focus:border-minion-500 focus:outline-none focus:ring-2 focus:ring-minion-500/30 sm:w-64 dark:border-night-line dark:bg-night-card"
+              className="w-full rounded-xl border border-banana-200 bg-white px-3.5 py-2 text-base focus:border-minion-500 focus:outline-none focus:ring-2 focus:ring-minion-500/30 sm:w-64 sm:text-sm dark:border-night-line dark:bg-night-card"
             />
           </div>
           {groups.length > 1 && (

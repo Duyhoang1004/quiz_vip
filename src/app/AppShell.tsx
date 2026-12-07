@@ -15,7 +15,7 @@ export function AppShell() {
   const { isAdmin } = useAuth()
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-10 border-b border-banana-500/40 bg-banana-400 dark:border-night-line dark:bg-night-card">
+      <header className="app-header sticky top-0 z-10 border-b border-banana-500/40 bg-banana-400 dark:border-night-line dark:bg-night-card">
         <div className="mx-auto flex max-w-5xl items-center gap-2 px-3 py-2.5 sm:px-4">
           <Link to="/" aria-label="QuizBanana - trang chủ">
             <Logo />

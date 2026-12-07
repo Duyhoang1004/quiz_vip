@@ -32,7 +32,7 @@ export function QuestionView({ question: q, picks, result, hideResult, onPick }:
           className="block w-full cursor-zoom-in overflow-hidden rounded-2xl border border-banana-200 bg-white dark:border-night-line"
           aria-label="Phóng to hình"
         >
-          <img src={q.figureUrl} alt="Hình của câu hỏi" className="mx-auto max-h-96 w-auto object-contain" loading="lazy" />
+          <img src={q.figureUrl} alt="Hình của câu hỏi" className="mx-auto max-h-64 w-auto object-contain sm:max-h-96" loading="lazy" />
         </button>
       )}
 
@@ -42,7 +42,7 @@ export function QuestionView({ question: q, picks, result, hideResult, onPick }:
           const isAnswer = q.answers.includes(o.key)
           const note = revealed ? q.explanation?.options[o.key] : undefined
           let tone =
-            'border-banana-200 bg-white hover:border-minion-500 hover:bg-minion-50 dark:border-night-line dark:bg-night-card dark:hover:bg-night-line'
+            'border-banana-200 bg-white hover:border-minion-500 hover:bg-minion-50 active:border-minion-500 active:bg-minion-50 dark:border-night-line dark:bg-night-card dark:hover:bg-night-line dark:active:bg-night-line'
           let mark = ''
           if (revealed) {
             if (isAnswer) {
@@ -62,7 +62,7 @@ export function QuestionView({ question: q, picks, result, hideResult, onPick }:
                 disabled={!!result && !hideResult}
                 onClick={() => onPick(o.key)}
                 aria-pressed={isPicked}
-                className={`flex w-full items-start gap-3 rounded-2xl border-2 px-4 py-3 text-left transition-colors disabled:cursor-default ${tone}`}
+                className={`flex w-full items-start gap-3 rounded-2xl border-2 px-3.5 py-3 text-left transition-[color,background-color,border-color,scale] active:scale-[0.99] disabled:cursor-default disabled:active:scale-100 sm:px-4 ${tone}`}
               >
                 <span
                   className={`grid size-7 shrink-0 place-items-center rounded-full text-sm font-bold ${

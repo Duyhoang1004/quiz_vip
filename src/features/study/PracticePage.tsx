@@ -2,6 +2,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useReducer, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Alert } from '../../components/form'
+import { Sheet } from '../../components/Sheet'
+import { Toast } from '../../components/Toast'
 import { Button, ButtonLink, Card } from '../../components/ui'
 import {
   initialPractice,
@@ -16,8 +18,10 @@ import {
 import { formatClock, formatDuration } from '../../lib/quiz/stopwatch'
 import { useStopwatch } from '../../lib/quiz/useStopwatch'
 import { loadPracticePool, recordAnswer, reportQuestion, saveSession, startSession } from './api'
+import { QuestionGrid, type GridCell } from './QuestionGrid'
 import { QuestionView } from './QuestionView'
 import { ProgressBar } from './SubjectCard'
+import { useQuestionPager } from './useQuestionPager'
 
 const SOURCES: Record<Source, string> = {
   bank: 'Ngân hàng câu',
@@ -169,7 +173,7 @@ function Setup({
         <Button type="submit" className="w-full" disabled={busy}>
           {busy ? 'Đang chuẩn bị…' : 'Bắt đầu ⏱'}
         </Button>
-        <p className="text-center text-xs text-slate-500">
+        <p className="text-center text-xs text-slate-500 pointer-coarse:hidden">
           Phím tắt: A–F hoặc 1–6 để chọn · Enter để kiểm tra / câu tiếp · ← → để chuyển câu
         </p>
       </form>
@@ -193,6 +197,8 @@ function Runner({
   const [state, dispatch] = useReducer(practiceReducer, run.questions, initialPractice)
   const [finished, setFinished] = useState(false)
   const [saveError, setSaveError] = useState('')
+  const [gridOpen, setGridOpen] = useState(false)
+  const closeGrid = useCallback(() => setGridOpen(false), [])
   const timer = useStopwatch()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -200,6 +206,13 @@ function Runner({
   const summary = practiceSummary(state)
   const q = state.questions[state.index]
   const result = q ? state.results[q.id] : undefined
+  const pager = useQuestionPager({
+    index: state.index,
+    count: state.questions.length,
+    goto: (index) => dispatch({ type: 'goto', index }),
+    lastHint: 'Câu cuối rồi, bấm Kết thúc khi xong nhé',
+    active: !finished,
+  })
 
   // Save every checked answer once
   useEffect(() => {
@@ -287,16 +300,36 @@ function Runner({
 
   const picks = state.picks[q.id] ?? []
   const isLast = state.index === state.questions.length - 1
+  const needsCheck = !result && q.choose > 1
+  const confirmFinish = () =>
+    (summary.finished || window.confirm(`Còn ${summary.total - summary.answered} câu chưa làm. Kết thúc phiên?`)) && finish()
+  const cells: GridCell[] = state.questions.map((item, i) => {
+    const r = state.results[item.id]
+    return {
+      id: item.id,
+      tone: r ? (r.correct ? 'bg-ok text-white' : 'bg-bad text-white') : 'bg-banana-100 dark:bg-night-line',
+      label: `Câu ${i + 1}${r ? (r.correct ? ', đúng' : ', sai') : ''}`,
+    }
+  })
+  const finishEarly = !summary.finished && summary.answered > 0 && (
+    <button
+      type="button"
+      onClick={() => window.confirm('Kết thúc phiên ôn bây giờ?') && finish()}
+      className="mt-3 py-1 text-sm font-semibold text-minion-500 hover:underline dark:text-minion-100"
+    >
+      Kết thúc sớm
+    </button>
+  )
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
-      {/* Sticky session bar: exit, title, study clock, progress */}
-      <div className="sticky top-[60px] z-[5] -mx-4 space-y-2 bg-banana-50/95 px-4 py-2 backdrop-blur dark:bg-night/95">
-        <div className="flex items-center gap-3">
+      {/* Sticky session bar: exit, title, study clock, progress (phones: the count opens the question grid) */}
+      <div className="sticky top-0 z-[5] -mx-4 space-y-2 bg-banana-50/95 px-4 py-2 backdrop-blur sm:top-[57px] dark:bg-night/95">
+        <div className="flex items-center gap-2 sm:gap-3">
           <button
             type="button"
             onClick={() => (summary.answered === 0 || window.confirm('Dừng phiên ôn này? Các câu đã làm vẫn được lưu.')) && exit()}
-            className="rounded-lg px-2 py-1 text-lg font-bold hover:bg-banana-100 dark:hover:bg-night-line"
+            className="-ml-1 grid size-10 shrink-0 place-items-center rounded-lg text-lg font-bold hover:bg-banana-100 active:bg-banana-100 dark:hover:bg-night-line"
             aria-label="Thoát phiên ôn"
           >
             ✕
@@ -304,10 +337,18 @@ function Runner({
           <p className="min-w-0 flex-1 truncate text-sm font-semibold">
             {subject} · {SOURCES[run.source]}
           </p>
-          <span className="rounded-lg bg-minion-500 px-2.5 py-1 font-mono text-sm font-bold text-white" title="Thời gian ôn của phiên này">
+          <span className="shrink-0 rounded-lg bg-minion-500 px-2.5 py-1 font-mono text-sm font-bold text-white" title="Thời gian ôn của phiên này">
             ⏱ {formatClock(timer.elapsedMs)}
           </span>
-          <span className="text-sm font-semibold tabular-nums">
+          <button
+            type="button"
+            onClick={() => setGridOpen(true)}
+            className="shrink-0 rounded-lg bg-white px-2.5 py-1 text-sm font-semibold tabular-nums shadow-sm active:bg-banana-100 sm:hidden dark:bg-night-card"
+            aria-label={`Đã làm ${summary.answered}/${summary.total} câu, mở danh sách câu`}
+          >
+            {summary.answered}/{summary.total} ▦
+          </button>
+          <span className="hidden text-sm font-semibold tabular-nums sm:inline">
             {summary.answered}/{summary.total}
           </span>
         </div>
@@ -316,8 +357,8 @@ function Runner({
 
       {saveError && <Alert tone="error">{saveError}</Alert>}
 
-      <Card className="space-y-4">
-        <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
+      <Card className="touch-pan-y touch-pinch-zoom space-y-4 p-4 sm:p-5" {...pager.swipe.handlers}>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-600 dark:text-slate-400">
           <span className="font-semibold text-ink dark:text-slate-100">
             Câu {state.index + 1}/{state.questions.length}
           </span>
@@ -332,37 +373,54 @@ function Runner({
           </span>
         </div>
 
-        <QuestionView key={q.id} question={q} picks={picks} result={result} onPick={(key) => dispatch({ type: 'pick', key })} />
+        <div className={pager.swipe.className} style={pager.swipe.style}>
+          <div key={q.id} className={pager.enterClass}>
+            <QuestionView question={q} picks={picks} result={result} onPick={(key) => dispatch({ type: 'pick', key })} />
+          </div>
+        </div>
 
-        {result && (
-          <p className={`rounded-xl px-4 py-2.5 font-semibold ${result.correct ? 'bg-green-50 text-green-800 dark:bg-green-950/40 dark:text-green-200' : 'bg-red-50 text-red-800 dark:bg-red-950/40 dark:text-red-200'}`}>
-            {result.correct
-              ? '✓ Chính xác!'
-              : `✗ Chưa đúng. Đáp án: ${q.answers.map((a) => label(q.options.findIndex((o) => o.key === a))).join(', ')}`}
-          </p>
-        )}
-
-        <div className="flex items-center gap-2">
-          <Button variant="ghost" onClick={() => dispatch({ type: 'prev' })} disabled={state.index === 0}>
-            ← Trước
-          </Button>
-          <div className="ml-auto flex gap-2">
-            {!result && q.choose > 1 && (
-              <Button variant="secondary" onClick={() => dispatch({ type: 'check' })} disabled={picks.length === 0}>
+        {/* Stays at the bottom of the screen while the question is longer than the screen */}
+        <div
+          className="sticky bottom-0 z-[4] -mx-4 -mb-4 space-y-2 rounded-b-2xl border-t border-banana-100 bg-white/95 px-4 pt-3
+            pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur sm:-mx-5 sm:-mb-5 sm:px-5 sm:pb-5 dark:border-night-line dark:bg-night-card/95"
+        >
+          {result && (
+            <p
+              role="status"
+              className={`rounded-xl px-3 py-2 text-sm font-semibold ${result.correct ? 'bg-green-50 text-green-800 dark:bg-green-950/40 dark:text-green-200' : 'bg-red-50 text-red-800 dark:bg-red-950/40 dark:text-red-200'}`}
+            >
+              {result.correct
+                ? '✓ Chính xác!'
+                : `✗ Chưa đúng. Đáp án: ${q.answers.map((a) => label(q.options.findIndex((o) => o.key === a))).join(', ')}`}
+            </p>
+          )}
+          <div className="flex gap-2">
+            <Button
+              variant="ghost"
+              onClick={() => dispatch({ type: 'prev' })}
+              disabled={state.index === 0}
+              className="shrink-0 px-3.5"
+              aria-label="Câu trước"
+            >
+              ←<span className="hidden sm:inline">Trước</span>
+            </Button>
+            {needsCheck && (
+              <Button variant="secondary" className="flex-1 whitespace-nowrap" onClick={() => dispatch({ type: 'check' })} disabled={picks.length === 0}>
                 Kiểm tra ({picks.length}/{q.choose})
               </Button>
             )}
-            {!isLast && (
-              <Button variant={result ? 'primary' : 'ghost'} onClick={() => dispatch({ type: 'next' })}>
-                Câu tiếp →
+            {!isLast && needsCheck && (
+              <Button variant="ghost" className="shrink-0 px-3.5" onClick={() => dispatch({ type: 'next' })} aria-label="Bỏ qua, sang câu tiếp">
+                →
+              </Button>
+            )}
+            {!isLast && !needsCheck && (
+              <Button variant={result ? 'primary' : 'ghost'} className="flex-1 whitespace-nowrap" onClick={() => dispatch({ type: 'next' })}>
+                {result ? 'Câu tiếp →' : 'Bỏ qua →'}
               </Button>
             )}
             {isLast && (
-              <Button
-                onClick={() =>
-                  (summary.finished || window.confirm(`Còn ${summary.total - summary.answered} câu chưa làm. Kết thúc phiên?`)) && finish()
-                }
-              >
+              <Button className={`whitespace-nowrap ${needsCheck ? 'shrink-0' : 'flex-1'}`} onClick={confirmFinish}>
                 Kết thúc
               </Button>
             )}
@@ -370,33 +428,33 @@ function Runner({
         </div>
       </Card>
 
-      {/* Jump to any question; colours show what has been answered */}
-      <Card className="p-3">
-        <div className="flex flex-wrap gap-1.5">
-          {state.questions.map((item, i) => {
-            const r = state.results[item.id]
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => dispatch({ type: 'goto', index: i })}
-                aria-label={`Câu ${i + 1}${r ? (r.correct ? ', đúng' : ', sai') : ''}`}
-                aria-current={i === state.index}
-                className={`size-8 rounded-lg text-xs font-bold transition-colors ${
-                  r ? (r.correct ? 'bg-ok text-white' : 'bg-bad text-white') : 'bg-banana-100 dark:bg-night-line'
-                } ${i === state.index ? 'ring-2 ring-minion-500 ring-offset-2 dark:ring-offset-night-card' : ''}`}
-              >
-                {i + 1}
-              </button>
-            )
-          })}
-        </div>
-        {!summary.finished && summary.answered > 0 && (
-          <button type="button" onClick={() => window.confirm('Kết thúc phiên ôn bây giờ?') && finish()} className="mt-3 text-sm font-semibold text-minion-500 hover:underline dark:text-minion-100">
-            Kết thúc sớm
-          </button>
-        )}
+      {/* Jump to any question; colours show what has been answered (phones: in a sheet from the count) */}
+      <Card className="hidden p-3 sm:block">
+        <QuestionGrid cells={cells} current={state.index} onGoto={(index) => dispatch({ type: 'goto', index })} />
+        {finishEarly}
       </Card>
+
+      {gridOpen && (
+        <Sheet title={`Đã làm ${summary.answered}/${summary.total} câu`} onClose={closeGrid}>
+          <QuestionGrid
+            large
+            cells={cells}
+            current={state.index}
+            onGoto={(index) => {
+              dispatch({ type: 'goto', index })
+              closeGrid()
+            }}
+          />
+          <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
+            <span>■ xanh: đúng</span>
+            <span>■ đỏ: sai</span>
+            <span>□ vàng: chưa làm</span>
+          </p>
+          {finishEarly}
+        </Sheet>
+      )}
+
+      <Toast text={pager.toast} />
     </div>
   )
 }
@@ -422,12 +480,16 @@ function ReportButton({ questionId }: { questionId: string }) {
   if (state === 'sent') return <span className="text-xs font-semibold text-ok">✓ Đã gửi báo lỗi</span>
   if (!open)
     return (
-      <button type="button" onClick={() => setOpen(true)} className="text-xs font-semibold hover:text-bad">
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="-my-1 rounded-full px-2.5 py-1.5 text-xs font-semibold hover:text-bad active:bg-banana-100 dark:active:bg-night-line"
+      >
         ⚑ Báo lỗi
       </button>
     )
   return (
-    <form onSubmit={send} className="fixed inset-x-3 bottom-3 z-30 mx-auto max-w-md space-y-2 rounded-2xl border border-banana-200 bg-white p-4 shadow-xl dark:border-night-line dark:bg-night-card">
+    <form data-no-swipe onSubmit={send} className="fixed inset-x-3 bottom-3 z-30 mx-auto max-w-md space-y-2 rounded-2xl border border-banana-200 bg-white p-4 shadow-xl dark:border-night-line dark:bg-night-card">
       <label htmlFor="report-text" className="block font-bold text-ink dark:text-slate-100">
         Câu này có gì sai?
       </label>
@@ -439,7 +501,7 @@ function ReportButton({ questionId }: { questionId: string }) {
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder="Ví dụ: đáp án đúng phải là C, đề bị thiếu chữ…"
-        className="w-full rounded-xl border border-banana-200 px-3 py-2 text-sm text-ink focus:border-minion-500 focus:outline-none dark:border-night-line dark:bg-night dark:text-slate-100"
+        className="w-full rounded-xl border border-banana-200 px-3 py-2 text-base text-ink sm:text-sm focus:border-minion-500 focus:outline-none dark:border-night-line dark:bg-night dark:text-slate-100"
       />
       {state === 'error' && <p className="text-sm text-bad">Gửi không được, thử lại nhé.</p>}
       <div className="flex justify-end gap-2">

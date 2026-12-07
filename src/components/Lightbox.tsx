@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { createPortal } from 'react-dom'
 
 /** Full-screen image viewer; click anywhere or press Esc to close. */
 export function Lightbox({ src, alt, onClose }: { src: string; alt: string; onClose: () => void }) {
@@ -8,8 +9,10 @@ export function Lightbox({ src, alt, onClose }: { src: string; alt: string; onCl
     return () => document.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  return (
+  // Rendered on <body>: the question it belongs to may be sliding (a transform), which would trap a fixed layer
+  return createPortal(
     <div
+      data-no-swipe
       role="dialog"
       aria-modal="true"
       aria-label={alt}
@@ -20,10 +23,11 @@ export function Lightbox({ src, alt, onClose }: { src: string; alt: string; onCl
       <button
         type="button"
         onClick={onClose}
-        className="absolute right-3 top-3 rounded-full bg-white/90 px-3 py-1 text-sm font-bold text-ink"
+        className="absolute right-3 top-3 rounded-full bg-white/90 px-3 py-1.5 text-sm font-bold text-ink"
       >
         Đóng ✕
       </button>
-    </div>
+    </div>,
+    document.body,
   )
 }

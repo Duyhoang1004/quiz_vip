@@ -29,6 +29,29 @@
   /* Answer feedback only - always shown together with ✓ / ✗ */
   --color-ok: #16a34a;
   --color-bad: #dc2626;
+
+  /* Question changes (swipe / next / previous) and the bottom sheet */
+  --animate-in-next: qb-in-next 200ms ease-out;
+  --animate-in-prev: qb-in-prev 200ms ease-out;
+  --animate-sheet-up: qb-sheet-up 220ms ease-out;
+
+  @keyframes qb-in-next {
+    from {
+      opacity: 0;
+      transform: translateX(48px);
+    }
+  }
+  @keyframes qb-in-prev {
+    from {
+      opacity: 0;
+      transform: translateX(-48px);
+    }
+  }
+  @keyframes qb-sheet-up {
+    from {
+      transform: translateY(100%);
+    }
+  }
 }
 
 @layer base {
@@ -40,5 +63,12 @@
   }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-minion-500;
+  }
+}
+
+/* Phones: during a practice / mock session the app header steps aside (useQuestionPager) */
+@media (width < 40rem) {
+  html[data-focus] .app-header {
+    display: none;
   }
 }

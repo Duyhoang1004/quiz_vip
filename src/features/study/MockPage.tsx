@@ -2,6 +2,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Alert } from '../../components/form'
+import { Sheet } from '../../components/Sheet'
+import { Toast } from '../../components/Toast'
 import { Button, Card } from '../../components/ui'
 import {
   gradeMock,
@@ -18,7 +20,9 @@ import {
 import { sample } from '../../lib/quiz/random'
 import { formatClock, remainingMs } from '../../lib/quiz/stopwatch'
 import { loadPracticePool, recordAnswers, saveSession, startSession } from './api'
+import { QuestionGrid, type GridCell } from './QuestionGrid'
 import { QuestionView } from './QuestionView'
+import { useQuestionPager } from './useQuestionPager'
 
 export function MockPage() {
   const { subject = '' } = useParams()
@@ -110,12 +114,20 @@ function MockRunner({ exam }: { exam: SavedMock }) {
   const [now, setNow] = useState(() => Date.now())
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+  const [gridOpen, setGridOpen] = useState(false)
+  const closeGrid = useCallback(() => setGridOpen(false), [])
   const submitted = useRef(false)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const remaining = remainingMs(exam.startedAt, MOCK_LIMIT_MS, now)
   const answered = state.questions.filter((q) => isAnswered(state, q.id)).length
   const q = state.questions[state.index]
+  const pager = useQuestionPager({
+    index: state.index,
+    count: state.questions.length,
+    goto: (index) => dispatch({ type: 'goto', index }),
+    lastHint: 'Câu cuối rồi, bấm Nộp bài khi xong nhé',
+  })
 
   // Keep the exam in the browser after every change
   useEffect(() => {
@@ -179,29 +191,58 @@ function MockRunner({ exam }: { exam: SavedMock }) {
 
   const warn = remaining <= MOCK_WARN_MS
   const flagged = state.flags.includes(q.id)
+  const isLast = state.index === state.questions.length - 1
+  const cells: GridCell[] = state.questions.map((item, i) => {
+    const done = isAnswered(state, item.id)
+    const flag = state.flags.includes(item.id)
+    return {
+      id: item.id,
+      tone: done ? 'bg-minion-500 text-white' : 'bg-banana-100 dark:bg-night-line',
+      label: `Câu ${i + 1}${done ? ', đã làm' : ''}${flag ? ', đã đánh dấu' : ''}`,
+      flagged: flag,
+    }
+  })
+  const legend = (
+    <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
+      <span>■ xanh: đã làm</span>
+      <span>□ vàng: chưa làm</span>
+      <span>⚑ đánh dấu</span>
+      <span className="pointer-coarse:hidden">Phím: A–E/1–6 chọn · F đánh dấu · ← →</span>
+    </p>
+  )
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
-      <div className="sticky top-[60px] z-[5] -mx-4 flex items-center gap-3 bg-banana-50/95 px-4 py-2 backdrop-blur dark:bg-night/95">
+      {/* Phones: the title steps aside and "Nộp bài" sits away from the clock */}
+      <div className="sticky top-0 z-[5] -mx-4 flex items-center gap-2 bg-banana-50/95 px-4 py-2 backdrop-blur sm:top-[57px] sm:gap-3 dark:bg-night/95">
         <Link
           to={`/s/${exam.subject}`}
-          className="rounded-lg px-2 py-1 text-sm font-semibold hover:bg-banana-100 dark:hover:bg-night-line"
+          className="-ml-1 inline-flex h-10 min-w-10 shrink-0 items-center justify-center rounded-lg px-2 text-sm font-semibold hover:bg-banana-100 active:bg-banana-100 dark:hover:bg-night-line"
           title="Bài vẫn được giữ, quay lại để làm tiếp (đồng hồ vẫn chạy)"
+          aria-label="Thoát (bài vẫn được giữ)"
         >
-          ← Thoát
+          ←<span className="hidden sm:inline"> Thoát</span>
         </Link>
-        <p className="min-w-0 flex-1 truncate text-sm font-semibold">{exam.subject} · Thi thử</p>
+        <p className="hidden min-w-0 flex-1 truncate text-sm font-semibold sm:block">{exam.subject} · Thi thử</p>
         <span
-          className={`rounded-lg px-2.5 py-1 font-mono text-sm font-bold text-white ${warn ? 'animate-pulse bg-bad' : 'bg-minion-500'}`}
+          className={`shrink-0 rounded-lg px-2.5 py-1 font-mono text-sm font-bold text-white ${warn ? 'animate-pulse bg-bad' : 'bg-minion-500'}`}
           role="timer"
           aria-label="Thời gian còn lại"
         >
           ⏳ {formatClock(remaining).slice(3)}
         </span>
-        <span className="text-sm font-semibold tabular-nums">
+        <button
+          type="button"
+          onClick={() => setGridOpen(true)}
+          className="shrink-0 rounded-lg bg-white px-2.5 py-1 text-sm font-semibold tabular-nums shadow-sm active:bg-banana-100 sm:hidden dark:bg-night-card"
+          aria-label={`Đã làm ${answered}/${state.questions.length} câu, mở danh sách câu`}
+        >
+          {answered}/{state.questions.length} ▦
+        </button>
+        <span className="hidden text-sm font-semibold tabular-nums sm:inline">
           {answered}/{state.questions.length}
         </span>
-        <Button className="px-3 py-1.5 text-sm" onClick={confirmSubmit} disabled={submitting}>
+        <Button className="ml-auto shrink-0 px-3 py-1.5 text-sm sm:ml-0" onClick={confirmSubmit} disabled={submitting}>
           {submitting ? 'Đang nộp…' : 'Nộp bài'}
         </Button>
       </div>
@@ -215,7 +256,7 @@ function MockRunner({ exam }: { exam: SavedMock }) {
         </Alert>
       )}
 
-      <Card className="space-y-4">
+      <Card className="touch-pan-y touch-pinch-zoom space-y-4 p-4 sm:p-5" {...pager.swipe.handlers}>
         <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
           <span className="font-semibold text-ink dark:text-slate-100">
             Câu {state.index + 1}/{state.questions.length}
@@ -227,61 +268,81 @@ function MockRunner({ exam }: { exam: SavedMock }) {
             type="button"
             onClick={() => dispatch({ type: 'flag' })}
             aria-pressed={flagged}
-            className={`ml-auto rounded-full px-3 py-1 text-xs font-semibold ${
-              flagged ? 'bg-banana-400 text-ink' : 'bg-banana-50 hover:bg-banana-100 dark:bg-night dark:hover:bg-night-line'
+            className={`ml-auto rounded-full px-3 py-1.5 text-xs font-semibold ${
+              flagged ? 'bg-banana-400 text-ink' : 'bg-banana-50 hover:bg-banana-100 active:bg-banana-100 dark:bg-night dark:hover:bg-night-line'
             }`}
           >
             ⚑ {flagged ? 'Đã đánh dấu' : 'Đánh dấu xem lại'}
           </button>
         </div>
 
-        <QuestionView key={q.id} question={q} picks={state.picks[q.id] ?? []} onPick={(key) => dispatch({ type: 'pick', key })} />
+        <div className={pager.swipe.className} style={pager.swipe.style}>
+          <div key={q.id} className={pager.enterClass}>
+            <QuestionView question={q} picks={state.picks[q.id] ?? []} onPick={(key) => dispatch({ type: 'pick', key })} />
+          </div>
+        </div>
 
-        <div className="flex gap-2">
-          <Button variant="ghost" onClick={() => dispatch({ type: 'prev' })} disabled={state.index === 0}>
-            ← Trước
+        {/* Stays at the bottom of the screen while the question is longer than the screen */}
+        <div
+          className="sticky bottom-0 z-[4] -mx-4 -mb-4 flex gap-2 rounded-b-2xl border-t border-banana-100 bg-white/95 px-4 pt-3
+            pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur sm:-mx-5 sm:-mb-5 sm:px-5 sm:pb-5 dark:border-night-line dark:bg-night-card/95"
+        >
+          <Button
+            variant="ghost"
+            onClick={() => dispatch({ type: 'prev' })}
+            disabled={state.index === 0}
+            className="shrink-0 px-3.5"
+            aria-label="Câu trước"
+          >
+            ←<span className="hidden sm:inline">Trước</span>
           </Button>
-          {state.index < state.questions.length - 1 ? (
-            <Button className="ml-auto" variant={isAnswered(state, q.id) ? 'primary' : 'ghost'} onClick={() => dispatch({ type: 'next' })}>
-              Câu tiếp →
+          {isLast ? (
+            <Button className="flex-1 whitespace-nowrap" onClick={confirmSubmit} disabled={submitting}>
+              Nộp bài
             </Button>
           ) : (
-            <Button className="ml-auto" onClick={confirmSubmit} disabled={submitting}>
-              Nộp bài
+            <Button
+              className="flex-1 whitespace-nowrap"
+              variant={isAnswered(state, q.id) ? 'primary' : 'ghost'}
+              onClick={() => dispatch({ type: 'next' })}
+            >
+              {isAnswered(state, q.id) ? 'Câu tiếp →' : 'Bỏ qua →'}
             </Button>
           )}
         </div>
       </Card>
 
-      <Card className="p-3">
-        <div className="flex flex-wrap gap-1.5">
-          {state.questions.map((item, i) => {
-            const done = isAnswered(state, item.id)
-            const flag = state.flags.includes(item.id)
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => dispatch({ type: 'goto', index: i })}
-                aria-label={`Câu ${i + 1}${done ? ', đã làm' : ''}${flag ? ', đã đánh dấu' : ''}`}
-                aria-current={i === state.index}
-                className={`relative size-8 rounded-lg text-xs font-bold ${
-                  done ? 'bg-minion-500 text-white' : 'bg-banana-100 dark:bg-night-line'
-                } ${i === state.index ? 'ring-2 ring-banana-500 ring-offset-2 dark:ring-offset-night-card' : ''}`}
-              >
-                {i + 1}
-                {flag && <span className="absolute -right-1 -top-1 text-[10px]">⚑</span>}
-              </button>
-            )
-          })}
-        </div>
-        <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
-          <span>■ xanh: đã làm</span>
-          <span>□ vàng: chưa làm</span>
-          <span>⚑ đánh dấu</span>
-          <span>Phím: A–E/1–6 chọn · F đánh dấu · ← →</span>
-        </p>
+      <Card className="hidden p-3 sm:block">
+        <QuestionGrid cells={cells} current={state.index} onGoto={(index) => dispatch({ type: 'goto', index })} />
+        {legend}
       </Card>
+
+      {gridOpen && (
+        <Sheet title={`Đã làm ${answered}/${state.questions.length} câu`} onClose={closeGrid}>
+          <QuestionGrid
+            large
+            cells={cells}
+            current={state.index}
+            onGoto={(index) => {
+              dispatch({ type: 'goto', index })
+              closeGrid()
+            }}
+          />
+          {legend}
+          <Button
+            className="mt-4 w-full"
+            onClick={() => {
+              closeGrid()
+              confirmSubmit()
+            }}
+            disabled={submitting}
+          >
+            Nộp bài
+          </Button>
+        </Sheet>
+      )}
+
+      <Toast text={pager.toast} />
     </div>
   )
 }
