@@ -63,6 +63,11 @@ describe('validateExam', () => {
   it('accepts good data', () => {
     expect(validateExam(exam, [q])).toEqual([])
   })
+  it('accepts a question without a screenshot (exam given as text), not an empty path', () => {
+    expect(validateExam(exam, [{ ...q, source_image: null }])).toEqual([])
+    expect(toRows(exam, { ...q, source_image: null }).question.source_image_path).toBeNull()
+    expect(validateExam(exam, [{ ...q, source_image: '' }]).join('\n')).toMatch(/source_image missing/)
+  })
   it('rejects unknown schema, wrong ids, bad options and answers', () => {
     const errors = validateExam({ ...exam, schema_version: 2 }, [
       { ...q, id: 'OTHER-001' },

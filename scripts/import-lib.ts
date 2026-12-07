@@ -25,7 +25,8 @@ export type QuestionFile = {
   answers: string[]
   answer_from: string | null
   figure: string | null
-  source_image: string
+  /** null for an exam that came as text (text_extract.py): there is no screenshot */
+  source_image: string | null
   qhash: string
   needs_review: boolean
   notes: string[]
@@ -85,7 +86,7 @@ export function validateExam(exam: ExamFile, questions: QuestionFile[]): string[
     if (!Number.isInteger(q.number) || q.number < 1) errors.push(`${where}: bad number`)
     if (!Number.isInteger(q.choose) || q.choose < 1 || q.choose > 6) errors.push(`${where}: bad choose`)
     if (!q.qhash) errors.push(`${where}: qhash missing`)
-    if (!q.source_image) errors.push(`${where}: source_image missing`)
+    if (q.source_image !== null && !q.source_image) errors.push(`${where}: source_image missing`)
     const keys = q.options?.map((o) => o.key) ?? []
     if (keys.some((k) => !/^[A-F]$/.test(k)) || new Set(keys).size !== keys.length)
       errors.push(`${where}: option keys must be unique A-F`)
