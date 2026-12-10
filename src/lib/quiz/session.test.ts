@@ -7,6 +7,8 @@ import {
   practiceReducer,
   practiceSummary,
   prepare,
+  restartQuestions,
+  sessionStats,
   type PracticeAction,
   type QuizQuestion,
 } from './session'
@@ -99,5 +101,58 @@ describe('practiceReducer', () => {
     ])
     expect(practiceSummary(s)).toMatchObject({ total: 3, answered: 2, correct: 1, wrong: 1, finished: false })
     expect(practiceSummary(s).wrongQuestions.map((x) => x.id)).toEqual(['2'])
+  })
+})
+
+describe('restarting in the same session', () => {
+  const list = () => [q('1', ['A']), q('2', ['B']), q('3', ['C'])]
+  // Round 1: 1 right, 2 wrong, 3 right
+  const round1 = () =>
+    run(list(), [{ type: 'pick', key: 'A' }, { type: 'next' }, { type: 'pick', key: 'A' }, { type: 'next' }, { type: 'pick', key: 'C' }])
+
+  it('starts the next round from the first question and keeps the old round', () => {
+    const s0 = round1()
+    const s = practiceReducer(s0, { type: 'restart', questions: restartQuestions(s0, 'all', false), elapsedMs: 90_000 })
+    expect(s).toMatchObject({ round: 2, index: 0, results: {}, picks: {}, roundStartMs: 90_000 })
+    expect(s.questions.map((x) => x.id)).toEqual(['1', '2', '3'])
+    expect(s.rounds).toEqual([{ round: 1, total: 3, answered: 3, correct: 2, seconds: 90 }])
+  })
+
+  it('can keep only the questions last answered wrong, shuffled or not', () => {
+    const s0 = round1()
+    expect(restartQuestions(s0, 'wrong', false).map((x) => x.id)).toEqual(['2'])
+    const all = restartQuestions(s0, 'all', true, seededRandom(3)).map((x) => x.id)
+    expect([...all].sort()).toEqual(['1', '2', '3'])
+  })
+
+  it('a round with no answers is only reordered, not counted', () => {
+    const s0 = run(list(), [])
+    const s = practiceReducer(s0, { type: 'restart', questions: [...list()].reverse(), elapsedMs: 5_000 })
+    expect(s.round).toBe(1)
+    expect(s.rounds).toEqual([])
+    expect(s.questions[0].id).toBe('3')
+    expect(practiceReducer(s, { type: 'restart', questions: [], elapsedMs: 0 })).toBe(s)
+  })
+
+  it('session stats add up every round; the last answer of a question counts', () => {
+    let s = round1()
+    s = practiceReducer(s, { type: 'restart', questions: restartQuestions(s, 'wrong', false), elapsedMs: 60_000 })
+    s = practiceReducer(s, { type: 'pick', key: 'A' }) // question 2 wrong again
+    s = practiceReducer(s, { type: 'restart', questions: restartQuestions(s, 'wrong', false), elapsedMs: 80_000 })
+    s = practiceReducer(s, { type: 'pick', key: 'B' }) // and finally right
+    const st = sessionStats(s, 95_000)
+    expect(st.rounds.map((r) => [r.round, r.answered, r.correct, r.seconds])).toEqual([
+      [1, 3, 2, 60],
+      [2, 1, 0, 20],
+      [3, 1, 1, 15],
+    ])
+    expect(st).toMatchObject({ attempts: 5, accuracy: 60, mastered: 3, wrongNow: 0, unique: 3, streak: 1, bestStreak: 1 })
+    expect(st.hard.map((h) => [h.question.id, h.misses])).toEqual([['2', 2]])
+  })
+
+  it('tracks the best run of right answers', () => {
+    const s = run(list(), [{ type: 'pick', key: 'A' }, { type: 'next' }, { type: 'pick', key: 'B' }, { type: 'next' }, { type: 'pick', key: 'A' }])
+    expect(sessionStats(s, 0)).toMatchObject({ streak: 0, bestStreak: 2, accuracy: 67 })
+    expect(practiceSummary(s).accuracy).toBe(67)
   })
 })

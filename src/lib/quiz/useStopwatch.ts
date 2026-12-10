@@ -42,5 +42,15 @@ export function useStopwatch() {
     setStopped(true)
   }, [])
 
-  return { elapsedMs: elapsedMs(sw, now), read, stop }
+  /** Run again after stop() (a finished practice session that is restarted) */
+  const start = useCallback(() => {
+    const t = Date.now()
+    const running = resume(latest.current, t)
+    latest.current = running
+    setSw(running)
+    setNow(t)
+    setStopped(false)
+  }, [])
+
+  return { elapsedMs: elapsedMs(sw, now), read, stop, start }
 }

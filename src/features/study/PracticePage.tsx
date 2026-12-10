@@ -12,12 +12,15 @@ import {
   practiceReducer,
   practiceSummary,
   prepare,
+  restartQuestions,
+  sessionStats,
   type QuizQuestion,
   type Source,
 } from '../../lib/quiz/session'
-import { formatClock, formatDuration } from '../../lib/quiz/stopwatch'
+import { formatClock } from '../../lib/quiz/stopwatch'
 import { useStopwatch } from '../../lib/quiz/useStopwatch'
 import { loadPracticePool, recordAnswer, reportQuestion, saveSession, startSession } from './api'
+import { LiveStats, PracticeSummary, RestartPanel, type RestartChoice } from './PracticeStats'
 import { QuestionGrid, type GridCell } from './QuestionGrid'
 import { QuestionView } from './QuestionView'
 import { ProgressBar } from './SubjectCard'
@@ -61,13 +64,7 @@ export function PracticePage() {
 
   if (run)
     return (
-      <Runner
-        key={runKey}
-        subject={subject}
-        run={run}
-        onRetryWrong={(wrong) => startRun(wrong, 'wrong')}
-        onNewRun={() => setRun(null)}
-      />
+      <Runner key={runKey} subject={subject} run={run} onNewRun={() => setRun(null)} />
     )
 
   const title = source === 'exam' && examId ? `Đề ${examId.split('-').slice(1).join('-')}` : SOURCES[source]
@@ -183,27 +180,20 @@ function Setup({
 
 // ------------------------------------------------------------------ running session
 
-function Runner({
-  subject,
-  run,
-  onRetryWrong,
-  onNewRun,
-}: {
-  subject: string
-  run: Run
-  onRetryWrong: (wrong: QuizQuestion[]) => Promise<void>
-  onNewRun: () => void
-}) {
+function Runner({ subject, run, onNewRun }: { subject: string; run: Run; onNewRun: () => void }) {
   const [state, dispatch] = useReducer(practiceReducer, run.questions, initialPractice)
   const [finished, setFinished] = useState(false)
   const [saveError, setSaveError] = useState('')
   const [gridOpen, setGridOpen] = useState(false)
   const closeGrid = useCallback(() => setGridOpen(false), [])
+  const [restartOpen, setRestartOpen] = useState(false)
+  const closeRestart = useCallback(() => setRestartOpen(false), [])
   const timer = useStopwatch()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const recorded = useRef(new Set<string>())
   const summary = practiceSummary(state)
+  const stats = sessionStats(state, timer.elapsedMs)
   const q = state.questions[state.index]
   const result = q ? state.results[q.id] : undefined
   const pager = useQuestionPager({
@@ -214,22 +204,24 @@ function Runner({
     active: !finished,
   })
 
-  // Save every checked answer once
+  // Save every checked answer once per round (a restarted round answers the same questions again)
   useEffect(() => {
     for (const question of state.questions) {
       const r = state.results[question.id]
-      if (!r || recorded.current.has(question.id)) continue
-      recorded.current.add(question.id)
+      const key = `${state.round}:${question.id}`
+      if (!r || recorded.current.has(key)) continue
+      recorded.current.add(key)
       recordAnswer(run.sessionId, question.id, r.chosen, r.correct).catch((e: Error) =>
         setSaveError(`Chưa lưu được câu trả lời: ${e.message}`),
       )
     }
-  }, [state.results, state.questions, run.sessionId])
+  }, [state.results, state.questions, state.round, run.sessionId])
 
   const persist = useCallback(
     (done: boolean) => {
-      const s = practiceSummary(state)
-      return saveSession(run.sessionId, timer.read() / 1000, s.correct, done).catch((e: Error) =>
+      // Correct = questions whose last answer in the session is right (what the result page shows)
+      const s = sessionStats(state, 0)
+      return saveSession(run.sessionId, timer.read() / 1000, s.mastered, done).catch((e: Error) =>
         setSaveError(`Chưa lưu được thời gian ôn: ${e.message}`),
       )
     },
@@ -257,6 +249,20 @@ function Runner({
     setFinished(true)
     void persist(true).then(() => queryClient.invalidateQueries({ queryKey: ['study'] }))
   }, [persist, queryClient, timer])
+
+  // Next round in the same session: from the first question, old answers stay saved
+  const restart = useCallback(
+    (choice: RestartChoice, shuffleOrder: boolean) => {
+      dispatch({ type: 'restart', questions: restartQuestions(state, choice, shuffleOrder), elapsedMs: timer.read() })
+      setRestartOpen(false)
+      setGridOpen(false)
+      if (finished) {
+        setFinished(false)
+        timer.start()
+      }
+    },
+    [finished, state, timer],
+  )
 
   const exit = useCallback(() => {
     void persist(false).then(() => queryClient.invalidateQueries({ queryKey: ['study'] }))
@@ -288,12 +294,12 @@ function Runner({
 
   if (finished)
     return (
-      <Summary
+      <PracticeSummary
         subject={subject}
-        summary={summary}
-        seconds={timer.read() / 1000}
-        results={state.results}
-        onRetryWrong={() => onRetryWrong(summary.wrongQuestions)}
+        state={state}
+        stats={sessionStats(state, timer.read())}
+        totalSeconds={timer.read() / 1000}
+        onRestart={restart}
         onNewRun={onNewRun}
       />
     )
@@ -311,14 +317,25 @@ function Runner({
       label: `Câu ${i + 1}${r ? (r.correct ? ', đúng' : ', sai') : ''}`,
     }
   })
-  const finishEarly = !summary.finished && summary.answered > 0 && (
-    <button
-      type="button"
-      onClick={() => window.confirm('Kết thúc phiên ôn bây giờ?') && finish()}
-      className="mt-3 py-1 text-sm font-semibold text-minion-500 hover:underline dark:text-minion-100"
-    >
-      Kết thúc sớm
-    </button>
+  const link = 'py-1 text-sm font-semibold text-minion-500 hover:underline dark:text-minion-100'
+  const sessionActions = (
+    <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1">
+      <button
+        type="button"
+        onClick={() => {
+          setGridOpen(false)
+          setRestartOpen(true)
+        }}
+        className={link}
+      >
+        🔁 Làm lại từ đầu
+      </button>
+      {!summary.finished && summary.answered > 0 && (
+        <button type="button" onClick={() => window.confirm('Kết thúc phiên ôn bây giờ?') && finish()} className={link}>
+          Kết thúc sớm
+        </button>
+      )}
+    </div>
   )
 
   return (
@@ -335,8 +352,14 @@ function Runner({
             ✕
           </button>
           <p className="min-w-0 flex-1 truncate text-sm font-semibold">
+            {state.round > 1 && <span className="mr-1.5 rounded-full bg-banana-300 px-2 py-0.5 text-xs font-bold text-ink">Lượt {state.round}</span>}
             {subject} · {SOURCES[run.source]}
           </p>
+          {summary.answered > 0 && (
+            <span className="hidden shrink-0 text-sm font-semibold text-ok sm:inline" title="Tỉ lệ đúng của lượt này">
+              ✓ {summary.accuracy}%
+            </span>
+          )}
           <span className="shrink-0 rounded-lg bg-minion-500 px-2.5 py-1 font-mono text-sm font-bold text-white" title="Thời gian ôn của phiên này">
             ⏱ {formatClock(timer.elapsedMs)}
           </span>
@@ -430,12 +453,14 @@ function Runner({
 
       {/* Jump to any question; colours show what has been answered (phones: in a sheet from the count) */}
       <Card className="hidden p-3 sm:block">
+        <LiveStats state={state} stats={stats} />
         <QuestionGrid cells={cells} current={state.index} onGoto={(index) => dispatch({ type: 'goto', index })} />
-        {finishEarly}
+        {sessionActions}
       </Card>
 
       {gridOpen && (
-        <Sheet title={`Đã làm ${summary.answered}/${summary.total} câu`} onClose={closeGrid}>
+        <Sheet title={`${state.round > 1 ? `Lượt ${state.round} · ` : ''}Đã làm ${summary.answered}/${summary.total} câu`} onClose={closeGrid}>
+          <LiveStats state={state} stats={stats} />
           <QuestionGrid
             large
             cells={cells}
@@ -450,7 +475,18 @@ function Runner({
             <span>■ đỏ: sai</span>
             <span>□ vàng: chưa làm</span>
           </p>
-          {finishEarly}
+          {sessionActions}
+        </Sheet>
+      )}
+
+      {restartOpen && (
+        <Sheet title="Làm lại từ đầu" onClose={closeRestart}>
+          <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">
+            Lượt {state.round}: đúng {summary.correct}/{summary.answered} câu đã làm
+            {summary.answered < summary.total && `, còn ${summary.total - summary.answered} câu chưa làm`}. Câu đã trả lời vẫn được lưu
+            vào lịch sử và thống kê.
+          </p>
+          <RestartPanel state={state} defaultChoice="all" onRestart={restart} />
         </Sheet>
       )}
 
@@ -513,80 +549,5 @@ function ReportButton({ questionId }: { questionId: string }) {
         </Button>
       </div>
     </form>
-  )
-}
-
-// ------------------------------------------------------------------ summary
-
-function Summary({
-  subject,
-  summary,
-  seconds,
-  results,
-  onRetryWrong,
-  onNewRun,
-}: {
-  subject: string
-  summary: ReturnType<typeof practiceSummary>
-  seconds: number
-  results: Record<string, { chosen: string[] }>
-  onRetryWrong: () => Promise<void>
-  onNewRun: () => void
-}) {
-  const [busy, setBusy] = useState(false)
-  const pct = summary.answered ? Math.round((summary.correct / summary.answered) * 100) : 0
-  const letters = (q: QuizQuestion, keys: string[]) =>
-    keys.map((k) => label(q.options.findIndex((o) => o.key === k))).join(', ') || '—'
-
-  return (
-    <div className="mx-auto max-w-2xl space-y-4">
-      <Card className="text-center">
-        <p className="text-5xl" aria-hidden>
-          {pct >= 80 ? '🏆' : pct >= 50 ? '💪' : '🍌'}
-        </p>
-        <h1 className="mt-2 text-2xl font-extrabold">Xong phiên ôn!</h1>
-        <p className="mt-1 text-lg">
-          Đúng <b className="text-ok">{summary.correct}</b>/{summary.answered} câu ({pct}%)
-        </p>
-        <p className="text-slate-600 dark:text-slate-400">Thời gian ôn: {seconds >= 60 ? formatDuration(seconds) : `${Math.round(seconds)} giây`}</p>
-        <div className="mt-4 flex flex-wrap justify-center gap-2">
-          {summary.wrong > 0 && (
-            <Button
-              disabled={busy}
-              onClick={async () => {
-                setBusy(true)
-                await onRetryWrong()
-              }}
-            >
-              🔁 Làm lại {summary.wrong} câu sai
-            </Button>
-          )}
-          <Button variant="secondary" onClick={onNewRun}>
-            Luyện tiếp
-          </Button>
-          <ButtonLink to={`/s/${subject}`} variant="ghost">
-            Về trang môn
-          </ButtonLink>
-        </div>
-      </Card>
-
-      {summary.wrongQuestions.length > 0 && (
-        <Card>
-          <h2 className="font-bold">Các câu sai</h2>
-          <ul className="mt-2 divide-y divide-banana-100 dark:divide-night-line">
-            {summary.wrongQuestions.map((q) => (
-              <li key={q.id} className="py-3 text-sm">
-                <p className="font-semibold">{q.text.split('\n')[0]}</p>
-                <p className="mt-1">
-                  Bạn chọn <b className="text-bad">{letters(q, results[q.id].chosen)}</b> · Đáp án{' '}
-                  <b className="text-ok">{letters(q, q.answers)}</b>:{' '}
-                  {q.options.filter((o) => q.answers.includes(o.key)).map((o) => o.text).join(' / ')}
-                </p>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
-    </div>
   )
 }
